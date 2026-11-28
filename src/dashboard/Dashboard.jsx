@@ -3,6 +3,7 @@ import './Dashboard.css'
 import DashboardIcon from './DashboardIcon'
 import SummaryCard from './SummaryCard'
 import { formatUSD } from './dashboardPreviewData'
+import { calculateBalances, getExpenseShare } from './balance'
 
 const navigationItems = [
   { label: 'Overview', icon: 'overview' },
@@ -178,9 +179,10 @@ export default function Dashboard({ username, onLogout }) {
   }, [selectedGroupId, expenseReload])
 
   function expenseView(e) {
-    return {...e,total:e.amount,icon:e.category.toLowerCase(),dateLabel:'',direction:'expense total',userAmount:e.amount}
+    return { ...e, icon: e.category.toLowerCase(), dateLabel: '' }
   }
-  const totalCents = expenses.reduce((sum, e) => sum + (e.total || 0), 0)
+  const roommates = [...new Set([username, ...expenses.map(e => e.payer)])].filter(Boolean)
+  const myBalance = calculateBalances(expenses, roommates)[username]?.net ?? 0
 
   const handleAddExpense = async event => {
     event.preventDefault()
@@ -189,7 +191,8 @@ export default function Dashboard({ username, onLogout }) {
     setSavingExpense(true)
     setError('')
     try {
-      const res = await fetch('/api/expenses', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,groupId:selectedGroupId})})
+      const payer = form.payer.trim() || username
+      const res = await fetch('/api/expenses', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer,groupId:selectedGroupId})})
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Could not save expense.')
       setExpenseReload(n => n + 1)
@@ -297,12 +300,12 @@ export default function Dashboard({ username, onLogout }) {
           </section>
 
           <section className="dashboard-summary-grid" aria-label="Balance summaries">
-            <SummaryCard label="Your total balance" amount={totalCents}
-              description="" icon="balances" variant="navy" />
-            <SummaryCard label="You are owed" amount={totalCents}
-              description="" icon="up" variant="blue" />
-            <SummaryCard label="You owe" amount={0}
-              description="" icon="arrow" />
+            <SummaryCard label="Your total balance" amount={Math.abs(myBalance)}
+              description={myBalance >= 0 ? "You're owed overall" : "You owe overall"} icon="balances" variant="navy" />
+            <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
+              description="To collect from roommates" icon="up" variant="blue" />
+            <SummaryCard label="You owe" amount={myBalance < 0 ? Math.abs(myBalance) : 0}
+              description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
           </section>
 
           <section className="dashboard-expenses" aria-labelledby="recent-expenses-heading">
@@ -316,28 +319,32 @@ export default function Dashboard({ username, onLogout }) {
             {expenseLoading && <p role="status">Loading expenses…</p>}
             {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
             <ul className="dashboard-expense-list">
-              {expenses.map(expense => (
-                <li className="dashboard-expense-row" key={expense.id}>
-                  <span className={`dashboard-category-icon dashboard-category-${expense.icon}`}><DashboardIcon name={expense.icon} /></span>
-                  <div className="dashboard-expense-copy">
-                    <h3>{expense.description}</h3>
-                    <p>{expense.payer} paid {formatUSD(expense.total)} <span aria-hidden="true">·</span> {expense.category}</p>
-                  </div>
-                  <span className="dashboard-expense-date">{expense.dateLabel}</span>
-                  <div className={`dashboard-expense-share${expense.direction === 'lent' ? ' dashboard-share-lent' : ''}`}>
-                    <span>Expense total</span>
-                    <strong>{formatUSD(expense.userAmount)}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteExpense(expense.id)}
-                    style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px 8px', fontSize: '15px' }}
-                    title="Delete expense"
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
+              {expenses.map(expense => {
+                const share = getExpenseShare(expense, username, roommates.length)
+
+                return (
+                  <li className="dashboard-expense-row" key={expense.id}>
+                    <span className={`dashboard-category-icon dashboard-category-${expense.icon}`}><DashboardIcon name={expense.icon} /></span>
+                    <div className="dashboard-expense-copy">
+                      <h3>{expense.description}</h3>
+                      <p>{expense.payer} paid {formatUSD(expense.amount)} <span aria-hidden="true">·</span> {expense.category}</p>
+                    </div>
+                    <span className="dashboard-expense-date">{expense.dateLabel}</span>
+                    <div className={`dashboard-expense-share${share.direction === 'lent' ? ' dashboard-share-lent' : ''}`}>
+                      <span>you {share.direction}</span>
+                      <strong>{formatUSD(share.amount)}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExpense(expense.id)}
+                      style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px 8px', fontSize: '15px' }}
+                      title="Delete expense"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         </div>
@@ -357,7 +364,7 @@ export default function Dashboard({ username, onLogout }) {
                 <option value="Dining">Dining</option>
                 <option value="Household">Household</option>
               </select>
-              <input placeholder="Payer (e.g. You)" required value={form.payer} onChange={e => setForm({ ...form, payer: e.target.value })} />
+              <input placeholder={`Payer (default: ${username})`} value={form.payer} onChange={e => setForm({ ...form, payer: e.target.value })} />
               <div className="modal-actions">
                 <button className="dashboard-action" type="button" onClick={() => setShowAdd(false)}>Cancel</button>
                 <button className="dashboard-action dashboard-action-primary" type="submit" disabled={savingExpense}>{savingExpense ? "Saving…" : "Save"}</button>
