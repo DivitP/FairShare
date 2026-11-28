@@ -3,7 +3,7 @@
     "dev": "vite",
     "build": "vite build",
     "server": "node server/index.js",
-    "test": "node --test src/dashboard/balance.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.6",

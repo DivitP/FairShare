@@ -1,24 +1,32 @@
-export function calculateBalances(expenses, roommates) {
-  const balances = {}
-  for (const person of roommates) {
-    balances[person] = { paid: 0, share: 0, net: 0 }
+export function splitAmount(amount, count) {
+  if (count <= 0) throw new Error('Roommate count must be positive')
+  return Math.round(amount / count)
+}
+
+export function getExpenseShare(expense, username, roommateCount) {
+  const share = splitAmount(expense.amount, roommateCount)
+  const isPayer = expense.payer === username
+  return {
+    direction: isPayer ? 'lent' : 'borrowed',
+    amount: isPayer ? expense.amount - share : share,
   }
+}
+
+export function calculateBalances(expenses, roommates) {
+  const balances = Object.fromEntries(
+    roommates.map(person => [person, { paid: 0, share: 0, net: 0 }])
+  )
 
   for (const expense of expenses) {
-    const amount = expense.amount || expense.total || 0
-    const splitShare = Math.round(amount / (roommates.length || 1))
-
-    if (balances[expense.payer]) {
-      balances[expense.payer].paid += amount
-    }
-
+    const share = splitAmount(expense.amount, roommates.length)
+    balances[expense.payer].paid += expense.amount
     for (const person of roommates) {
-      balances[person].share += splitShare
+      balances[person].share += share
     }
   }
 
-  for (const person of roommates) {
-    balances[person].net = balances[person].paid - balances[person].share
+  for (const person of Object.values(balances)) {
+    person.net = person.paid - person.share
   }
 
   return balances
