@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import './Dashboard.css'
 import DashboardIcon from './DashboardIcon'
 import SummaryCard from './SummaryCard'
+import ExpenseHistory from '../expenses/ExpenseHistory'
 import { formatUSD } from './dashboardPreviewData'
 import { calculateBalances, getExpenseShare } from './balance'
 
@@ -20,6 +21,7 @@ function todayLocal() {
 }
 
 export default function Dashboard({ username, onLogout }) {
+  const isHistory = window.location.pathname.replace(/\/+$/, '') === '/expenses'
   const [showAdd, setShowAdd] = useState(false)
   const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', payer: '', expenseDate: todayLocal() })
   const [error, setError] = useState('')
@@ -170,6 +172,7 @@ export default function Dashboard({ username, onLogout }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (isHistory) return
     setExpenses([])
     setError('')
     setShowAdd(false)
@@ -181,7 +184,7 @@ export default function Dashboard({ username, onLogout }) {
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load expenses.') })
       .finally(() => { if (!controller.signal.aborted) setExpenseLoading(false) })
     return () => controller.abort()
-  }, [selectedGroupId, expenseReload])
+  }, [selectedGroupId, expenseReload, isHistory])
 
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
@@ -237,9 +240,11 @@ export default function Dashboard({ username, onLogout }) {
 
         <nav className="dashboard-navigation" aria-label="Dashboard navigation">
           {navigationItems.map(({ label, icon }) => (
-            label === 'Overview' ? (
-              <a className="dashboard-nav-item dashboard-nav-active" href="/dashboard"
-                aria-current="page" key={label}>
+            ['Overview', 'Expenses'].includes(label) ? (
+              <a className={`dashboard-nav-item ${(label === 'Expenses') === isHistory ? 'dashboard-nav-active' : ''}`}
+                href={label === 'Expenses' ? '/expenses' : '/dashboard'}
+                onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
+                aria-current={(label === 'Expenses') === isHistory ? 'page' : undefined} key={label}>
                 <DashboardIcon name={icon} /><span>{label}</span>
               </a>
             ) : (
@@ -283,12 +288,13 @@ export default function Dashboard({ username, onLogout }) {
           <nav className="dashboard-breadcrumb" aria-label="Breadcrumb">
             <span>{workspaceName}</span>
             <DashboardIcon name="chevron" />
-            <span aria-current="page">Overview</span>
+            <span aria-current="page">{isHistory ? 'Expenses' : 'Overview'}</span>
           </nav>
           <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
         </header>
 
         <div className="dashboard-content">
+          {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} /> : <>
           <section className="dashboard-welcome" aria-labelledby="dashboard-heading">
             <div>
               <h1 id="dashboard-heading">{username ? `${username}, welcome.` : 'Welcome.'}</h1>
@@ -316,9 +322,9 @@ export default function Dashboard({ username, onLogout }) {
           <section className="dashboard-expenses" aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
               <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
-              <button className="dashboard-view-all" type="button" disabled aria-label="View all expenses (coming soon)">
-                View all<DashboardIcon name="arrow" /><span className="dashboard-soon">Soon</span>
-              </button>
+              <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
+                View all<DashboardIcon name="arrow" />
+              </a>
             </div>
             {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
             {expenseLoading && <p role="status">Loading expenses…</p>}
@@ -352,6 +358,7 @@ export default function Dashboard({ username, onLogout }) {
               })}
             </ul>
           </section>
+          </>}
         </div>
       </main>
 
