@@ -301,7 +301,7 @@ export default function Dashboard({ username, onLogout }) {
 
         <div className="dashboard-content">
           {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} />
-          : currentPage === 'Insights' ? <SpendingInsights key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} />
+          : currentPage === 'Insights' ? <SpendingInsights key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} username={username} />
           : <>
           <section className="dashboard-welcome" aria-labelledby="dashboard-heading">
             <div>

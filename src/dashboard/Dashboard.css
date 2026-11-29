@@ -386,3 +386,14 @@ a.dashboard-view-all { text-decoration: none; }
 @media (max-width: 640px) {
   .insights-list { padding: 0 16px 20px; }
 }
+
+.insights-grid + .insights-card { margin-top: 24px; }
+.leaderboard-list { list-style: none; margin: 0; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 8px; }
+.leaderboard-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--dashboard-border); border-radius: 6px; }
+.leaderboard-me { background: #eaf0fa; border-color: #c8d8ef; }
+.leaderboard-rank { font-weight: 700; color: var(--dashboard-navy); }
+@media (max-width: 640px) {
+  .leaderboard-list { padding: 0 16px 20px; }
+  .leaderboard-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .leaderboard-row .insights-meta { display: none; }
+}
