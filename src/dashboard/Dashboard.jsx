@@ -3,17 +3,20 @@ import './Dashboard.css'
 import DashboardIcon from './DashboardIcon'
 import SummaryCard from './SummaryCard'
 import ExpenseHistory from '../expenses/ExpenseHistory'
+import SpendingInsights from '../insights/SpendingInsights'
 import { formatUSD } from './dashboardPreviewData'
 import { calculateBalances, getExpenseShare } from './balance'
 
 const navigationItems = [
-  { label: 'Overview', icon: 'overview' },
-  { label: 'Expenses', icon: 'expenses' },
+  { label: 'Overview', icon: 'overview', href: '/dashboard' },
+  { label: 'Expenses', icon: 'expenses', href: '/expenses' },
   { label: 'Balances', icon: 'balances' },
   { label: 'Upcoming', icon: 'upcoming' },
-  { label: 'Insights', icon: 'insights' },
+  { label: 'Insights', icon: 'insights', href: '/insights' },
   { label: 'Activity', icon: 'activity' },
 ]
+
+const pagePaths = { '/expenses': 'Expenses', '/insights': 'Insights' }
 
 function todayLocal() {
   const date = new Date()
@@ -21,7 +24,9 @@ function todayLocal() {
 }
 
 export default function Dashboard({ username, onLogout }) {
-  const isHistory = window.location.pathname.replace(/\/+$/, '') === '/expenses'
+  const currentPage = pagePaths[window.location.pathname.replace(/\/+$/, '')] || 'Overview'
+  const isHistory = currentPage === 'Expenses'
+  const isOverview = currentPage === 'Overview'
   const [showAdd, setShowAdd] = useState(false)
   const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() })
   const [error, setError] = useState('')
@@ -172,7 +177,7 @@ export default function Dashboard({ username, onLogout }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    if (isHistory) return
+    if (!isOverview) return
     setExpenses([])
     setError('')
     setShowAdd(false)
@@ -184,7 +189,7 @@ export default function Dashboard({ username, onLogout }) {
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load expenses.') })
       .finally(() => { if (!controller.signal.aborted) setExpenseLoading(false) })
     return () => controller.abort()
-  }, [selectedGroupId, expenseReload, isHistory])
+  }, [selectedGroupId, expenseReload, isOverview])
 
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
@@ -240,12 +245,12 @@ export default function Dashboard({ username, onLogout }) {
         </section>
 
         <nav className="dashboard-navigation" aria-label="Dashboard navigation">
-          {navigationItems.map(({ label, icon }) => (
-            ['Overview', 'Expenses'].includes(label) ? (
-              <a className={`dashboard-nav-item ${(label === 'Expenses') === isHistory ? 'dashboard-nav-active' : ''}`}
-                href={label === 'Expenses' ? '/expenses' : '/dashboard'}
+          {navigationItems.map(({ label, icon, href }) => (
+            href ? (
+              <a className={`dashboard-nav-item ${label === currentPage ? 'dashboard-nav-active' : ''}`}
+                href={href}
                 onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
-                aria-current={(label === 'Expenses') === isHistory ? 'page' : undefined} key={label}>
+                aria-current={label === currentPage ? 'page' : undefined} key={label}>
                 <DashboardIcon name={icon} /><span>{label}</span>
               </a>
             ) : (
@@ -289,13 +294,15 @@ export default function Dashboard({ username, onLogout }) {
           <nav className="dashboard-breadcrumb" aria-label="Breadcrumb">
             <span>{workspaceName}</span>
             <DashboardIcon name="chevron" />
-            <span aria-current="page">{isHistory ? 'Expenses' : 'Overview'}</span>
+            <span aria-current="page">{currentPage}</span>
           </nav>
           <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
         </header>
 
         <div className="dashboard-content">
-          {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} /> : <>
+          {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} />
+          : currentPage === 'Insights' ? <SpendingInsights key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} />
+          : <>
           <section className="dashboard-welcome" aria-labelledby="dashboard-heading">
             <div>
               <h1 id="dashboard-heading">{username ? `${username}, welcome.` : 'Welcome.'}</h1>
