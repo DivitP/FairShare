@@ -1,3 +1,4 @@
+const { initializePayments, registerPaymentRoutes } = require('./payments')
 const { normalizeGroupName, createGroup, requireGroupMember } = require('./groups')
 const { registerExpenseHistoryRoute } = require('./expenses')
 const express = require('express')
@@ -139,6 +140,8 @@ app.delete('/api/expenses/:id', requireSession(pool), requireGroup, async (req, 
   res.json({ success: true })
 })
 
+registerPaymentRoutes(app, pool, requireSession)
+
 app.use((err, req, res, next) => {
   res.status(500).json({ message: 'Server error. Please try again.' })
 })
@@ -171,6 +174,7 @@ async function start() {
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_group_id_idx ON expenses(group_id)')
+  await initializePayments(pool)
   app.listen(PORT, () => console.log(`Server is running on port ${PORT}`))
 }
 
