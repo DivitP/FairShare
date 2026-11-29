@@ -12,7 +12,7 @@ export function getExpenseShare(expense, username, roommateCount) {
   }
 }
 
-export function calculateBalances(expenses, roommates) {
+export function calculateBalances(expenses, roommates, payments = []) {
   const balances = Object.fromEntries(
     roommates.map(person => [person, { paid: 0, share: 0, net: 0 }])
   )
@@ -27,6 +27,11 @@ export function calculateBalances(expenses, roommates) {
 
   for (const person of Object.values(balances)) {
     person.net = person.paid - person.share
+  }
+
+  for (const payment of payments) {
+    if (balances[payment.sender]) balances[payment.sender].net += payment.amount_cents
+    if (balances[payment.recipient]) balances[payment.recipient].net -= payment.amount_cents
   }
 
   return balances

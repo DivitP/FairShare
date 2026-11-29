@@ -1,3 +1,4 @@
+import Settle from '../payments/Settle'
 import { useState, useEffect, useRef } from 'react'
 import './Dashboard.css'
 import DashboardIcon from './DashboardIcon'
@@ -189,9 +190,30 @@ export default function Dashboard({ username, onLogout }) {
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
   }
+  const [showSettle, setShowSettle] = useState(false)
+  const [paymentData, setPaymentData] = useState({groupId:null,members:[],payments:[]})
+  const [paymentError, setPaymentError] = useState('')
+  const [paymentLoading, setPaymentLoading] = useState(false)
+  const [paymentReload, setPaymentReload] = useState(0)
+  const [paymentNotice, setPaymentNotice] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    setShowSettle(false)
+    setPaymentError('')
+    setPaymentData({groupId:null,members:[],payments:[]})
+    if (!selectedGroupId || isHistory) return
+    setPaymentLoading(true)
+    fetch('/api/groups/'+selectedGroupId+'/payments',{signal:controller.signal})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.message);return data})
+      .then(data=>{if(!controller.signal.aborted)setPaymentData({...data,groupId:selectedGroupId})})
+      .catch(err=>{if(!controller.signal.aborted)setPaymentError(err.message||'Could not load payments.')})
+      .finally(()=>{if(!controller.signal.aborted)setPaymentLoading(false)})
+    return ()=>controller.abort()
+  },[selectedGroupId,paymentReload,isHistory])
+  const paymentsReady = paymentData.groupId === selectedGroupId && !paymentLoading && !paymentError
   const roommates = selectedGroup?.members ?? []
   const myBalance = roommates.includes(username)
-    ? calculateBalances(expenses, roommates)[username].net
+    ? calculateBalances(expenses, roommates, paymentData.groupId === selectedGroupId ? paymentData.payments : [])[username].net
     : 0
 
   const handleAddExpense = async event => {
@@ -301,17 +323,20 @@ export default function Dashboard({ username, onLogout }) {
               <h1 id="dashboard-heading">{username ? `${username}, welcome.` : 'Welcome.'}</h1>
             </div>
             <div className="dashboard-actions">
-              <button className="dashboard-action" type="button" disabled aria-describedby="dashboard-actions-note">
+              <button className="dashboard-action" type="button" disabled={!paymentsReady || paymentData.members.length < 2} onClick={() => {setPaymentNotice("");setShowSettle(true)}}>
                 <DashboardIcon name="balances" />Settle up
               </button>
               <button className="dashboard-action dashboard-action-primary" type="button" disabled={!selectedGroupId || savingExpense} onClick={() => setShowAdd(true)}>
                 <DashboardIcon name="plus" />Add expense
               </button>
-              <span className="dashboard-actions-note" id="dashboard-actions-note">Settle up coming soon.</span>
+              <span className="dashboard-actions-note" id="dashboard-actions-note">Record a payment made to a roommate.</span>
             </div>
           </section>
 
-          <section className="dashboard-summary-grid" aria-label="Balance summaries">
+          {paymentNotice && <p role="status">{paymentNotice}</p>}
+          {paymentError && <p role="alert">{paymentError} <button onClick={()=>setPaymentReload(n=>n+1)}>Retry</button></p>}
+          {!paymentsReady && selectedGroupId && !paymentError && <p role="status">Loading balances…</p>}
+          {paymentsReady && <section className="dashboard-summary-grid"  aria-label="Balance summaries">
             <SummaryCard label="Your total balance" amount={Math.abs(myBalance)}
               description={myBalance >= 0 ? "You're owed overall" : "You owe overall"} icon="balances" variant="navy" />
             <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
@@ -320,7 +345,8 @@ export default function Dashboard({ username, onLogout }) {
               description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
           </section>
 
-          <section className="dashboard-expenses" aria-labelledby="recent-expenses-heading">
+          }
+          <section className="dashboard-expenses"  aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
               <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
               <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
@@ -363,6 +389,9 @@ export default function Dashboard({ username, onLogout }) {
         </div>
       </main>
 
+      {showSettle && <Settle key={selectedGroupId} groupId={selectedGroupId} members={paymentData.members} username={username}
+        onClose={()=>setShowSettle(false)}
+        onSaved={()=>{setShowSettle(false);setPaymentNotice('Payment recorded.');setPaymentReload(n=>n+1);setExpenseReload(n=>n+1)}} />}
       {showAdd && (
         <div className="modal-overlay" onClick={() => setShowAdd(false)}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
