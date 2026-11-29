@@ -72,15 +72,15 @@ app.get('/api/expenses', requireSession(pool), requireGroup, async (req, res) =>
 })
 
 app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
-  const { description, amount, category, payer } = req.body || {}
+  const { description, amount, category } = req.body || {}
   const cents = Math.round(Number(amount) * 100)
-  if (![description, category, payer].every(v => typeof v === 'string' && v.trim())
+  if (![description, category].every(v => typeof v === 'string' && v.trim())
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
   const { rows } = await pool.query(
     'INSERT INTO expenses (description, amount, category, payer, group_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-    [description.trim(), cents, category.trim(), payer.trim(), req.groupId])
+    [description.trim(), cents, category.trim(), req.user.username, req.groupId])
   res.json({ success: true, expense: rows[0] })
 })
 
@@ -96,7 +96,15 @@ app.post('/api/groups/join', requireSession(pool), async (req, res) => {
 app.get('/api/groups', requireSession(pool), async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT g.id, g.name, g.invite_code FROM roommate_groups g
+      `SELECT g.id, g.name, g.invite_code,
+              ARRAY(
+                SELECT u.username
+                FROM group_members gm
+                JOIN users u ON u.id = gm.user_id
+                WHERE gm.group_id = g.id
+                ORDER BY u.username
+              ) AS members
+       FROM roommate_groups g
        JOIN group_members m ON m.group_id = g.id
        WHERE m.user_id = $1 ORDER BY g.id DESC`, [req.user.id])
     res.json({ groups: rows })
