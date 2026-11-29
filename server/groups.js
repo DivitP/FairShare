@@ -45,4 +45,17 @@ async function createGroup(pool, name, userId, generateCode = createInviteCode) 
   }
 }
 
-module.exports = { normalizeGroupName, createGroup }
+// Resolves the group from the route, query or body and only continues when the
+// signed-in user (set by requireSession) is a member of it.
+function requireGroupMember(pool) {
+  return async (req, res, next) => {
+    const id = Number(req.params.groupId ?? req.query.groupId ?? req.body?.groupId)
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ message: 'Select a valid group.' })
+    const member = await pool.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [id, req.user.id])
+    if (!member.rowCount) return res.status(404).json({ message: 'Group not found.' })
+    req.groupId = id
+    next()
+  }
+}
+
+module.exports = { normalizeGroupName, createGroup, requireGroupMember }
