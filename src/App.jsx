@@ -9,7 +9,7 @@ import './auth/styles.css'
 export default function App() {
   const [page, setPage] = React.useState('login')
   const [loginNotice, setLoginNotice] = React.useState('')
-  const dashboardRequested = window.location.pathname.replace(/\/+$/, '') === '/dashboard'
+  const dashboardRequested = ['/dashboard', '/expenses'].includes(window.location.pathname.replace(/\/+$/, ''))
   const [username, setUsername] = React.useState(null)
   const [sessionError, setSessionError] = React.useState('')
 

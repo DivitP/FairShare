@@ -58,7 +58,7 @@ app.post('/api/login', async (req, res) => {
 })
 
 async function requireGroup(req, res, next) {
-  const id = Number(req.query.groupId || req.body?.groupId)
+  const id = Number(req.params.groupId ?? req.query.groupId ?? req.body?.groupId)
   if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ message: 'Select a valid group.' })
   const member = await pool.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [id, req.user.id])
   if (!member.rowCount) return res.status(404).json({ message: 'Group not found.' })
@@ -66,21 +66,37 @@ async function requireGroup(req, res, next) {
   next()
 }
 
+app.get('/api/groups/:groupId/expenses', requireSession(pool), requireGroup, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT expenses.*, to_char(expense_date, 'YYYY-MM-DD') AS expense_date
+     FROM expenses WHERE group_id = $1
+     ORDER BY expenses.expense_date DESC NULLS LAST, expenses.id DESC`,
+    [req.groupId]
+  )
+  res.json({ expenses: rows })
+})
+
 app.get('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
-  const { rows } = await pool.query('SELECT * FROM expenses WHERE group_id=$1 ORDER BY id DESC', [req.groupId])
+  const { rows } = await pool.query(`SELECT expenses.*, to_char(expense_date, 'YYYY-MM-DD') AS expense_date FROM expenses WHERE group_id=$1 ORDER BY id DESC`, [req.groupId])
   res.json({ expenses: rows })
 })
 
 app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
-  const { description, amount, category } = req.body || {}
+  const { description, amount, category, expenseDate } = req.body || {}
+  const parsedDate = typeof expenseDate === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expenseDate)
+    ? new Date(expenseDate + 'T00:00:00Z') : null
+  if (!parsedDate || !Number.isFinite(parsedDate.getTime()) || expenseDate.startsWith('0000')
+      || parsedDate.toISOString().slice(0, 10) !== expenseDate) {
+    return res.status(400).json({ message: 'Enter a valid expense date (YYYY-MM-DD).' })
+  }
   const cents = Math.round(Number(amount) * 100)
   if (![description, category].every(v => typeof v === 'string' && v.trim())
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
   const { rows } = await pool.query(
-    'INSERT INTO expenses (description, amount, category, payer, group_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-    [description.trim(), cents, category.trim(), req.user.username, req.groupId])
+    `INSERT INTO expenses (description, amount, category, payer, group_id, expense_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *, to_char(expense_date, 'YYYY-MM-DD') AS expense_date`,
+    [description.trim(), cents, category.trim(), req.user.username, req.groupId, expenseDate])
   res.json({ success: true, expense: rows[0] })
 })
 
@@ -167,6 +183,7 @@ async function start() {
     PRIMARY KEY (group_id, user_id))`)
 
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
+  await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_group_id_idx ON expenses(group_id)')
   app.listen(PORT, () => console.log(`Server is running on port ${PORT}`))
 }

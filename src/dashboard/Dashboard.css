@@ -353,3 +353,8 @@
 .dashboard-group-select { width: 100%; border: 1px solid transparent; background: transparent; text-align: left; color: inherit; }
 .dashboard-group-select[aria-pressed="true"] { background: #eaf0fa; border-color: #c8d8ef; color: #244776; }
 .dashboard-group-select span { overflow-wrap: anywhere; }
+
+.history-status { padding: 0 24px; }
+.history-row .dashboard-expense-copy { min-width: 0; overflow-wrap: anywhere; }
+.history-row { flex-wrap: wrap; }
+a.dashboard-view-all { text-decoration: none; }

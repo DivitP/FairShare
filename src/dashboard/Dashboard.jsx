@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import './Dashboard.css'
 import DashboardIcon from './DashboardIcon'
 import SummaryCard from './SummaryCard'
+import ExpenseHistory from '../expenses/ExpenseHistory'
 import { formatUSD } from './dashboardPreviewData'
 import { calculateBalances, getExpenseShare } from './balance'
 
@@ -14,9 +15,15 @@ const navigationItems = [
   { label: 'Activity', icon: 'activity' },
 ]
 
+function todayLocal() {
+  const date = new Date()
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+
 export default function Dashboard({ username, onLogout }) {
+  const isHistory = window.location.pathname.replace(/\/+$/, '') === '/expenses'
   const [showAdd, setShowAdd] = useState(false)
-  const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries' })
+  const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() })
   const [error, setError] = useState('')
   const [expenses, setExpenses] = useState([])
   const [groups, setGroups] = useState([])
@@ -165,6 +172,7 @@ export default function Dashboard({ username, onLogout }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (isHistory) return
     setExpenses([])
     setError('')
     setShowAdd(false)
@@ -176,10 +184,10 @@ export default function Dashboard({ username, onLogout }) {
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load expenses.') })
       .finally(() => { if (!controller.signal.aborted) setExpenseLoading(false) })
     return () => controller.abort()
-  }, [selectedGroupId, expenseReload])
+  }, [selectedGroupId, expenseReload, isHistory])
 
   function expenseView(e) {
-    return { ...e, icon: e.category.toLowerCase(), dateLabel: '' }
+    return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
   }
   const roommates = selectedGroup?.members ?? []
   const myBalance = roommates.includes(username)
@@ -198,7 +206,7 @@ export default function Dashboard({ username, onLogout }) {
       if (!res.ok) throw new Error(data.message || 'Could not save expense.')
       setExpenseReload(n => n + 1)
       setShowAdd(false)
-      setForm({description:'',amount:'',category:'Groceries'})
+      setForm({description:'',amount:'',category:'Groceries',expenseDate:todayLocal()})
     } catch(err) { setError(err.message) }
     finally { expensePending.current = false; setSavingExpense(false) }
   }
@@ -233,9 +241,11 @@ export default function Dashboard({ username, onLogout }) {
 
         <nav className="dashboard-navigation" aria-label="Dashboard navigation">
           {navigationItems.map(({ label, icon }) => (
-            label === 'Overview' ? (
-              <a className="dashboard-nav-item dashboard-nav-active" href="/dashboard"
-                aria-current="page" key={label}>
+            ['Overview', 'Expenses'].includes(label) ? (
+              <a className={`dashboard-nav-item ${(label === 'Expenses') === isHistory ? 'dashboard-nav-active' : ''}`}
+                href={label === 'Expenses' ? '/expenses' : '/dashboard'}
+                onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
+                aria-current={(label === 'Expenses') === isHistory ? 'page' : undefined} key={label}>
                 <DashboardIcon name={icon} /><span>{label}</span>
               </a>
             ) : (
@@ -279,12 +289,13 @@ export default function Dashboard({ username, onLogout }) {
           <nav className="dashboard-breadcrumb" aria-label="Breadcrumb">
             <span>{workspaceName}</span>
             <DashboardIcon name="chevron" />
-            <span aria-current="page">Overview</span>
+            <span aria-current="page">{isHistory ? 'Expenses' : 'Overview'}</span>
           </nav>
           <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
         </header>
 
         <div className="dashboard-content">
+          {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} /> : <>
           <section className="dashboard-welcome" aria-labelledby="dashboard-heading">
             <div>
               <h1 id="dashboard-heading">{username ? `${username}, welcome.` : 'Welcome.'}</h1>
@@ -312,9 +323,9 @@ export default function Dashboard({ username, onLogout }) {
           <section className="dashboard-expenses" aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
               <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
-              <button className="dashboard-view-all" type="button" disabled aria-label="View all expenses (coming soon)">
-                View all<DashboardIcon name="arrow" /><span className="dashboard-soon">Soon</span>
-              </button>
+              <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
+                View all<DashboardIcon name="arrow" />
+              </a>
             </div>
             {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
             {expenseLoading && <p role="status">Loading expenses…</p>}
@@ -348,6 +359,7 @@ export default function Dashboard({ username, onLogout }) {
               })}
             </ul>
           </section>
+          </>}
         </div>
       </main>
 
@@ -357,7 +369,10 @@ export default function Dashboard({ username, onLogout }) {
             <h3 style={{ margin: 0 }}>Add Expense</h3>
             {error && <p className="modal-error">{error}</p>}
             <form onSubmit={handleAddExpense}>
-              <input placeholder="Description" required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+              <label htmlFor="expense-date">Expense date</label>
+              <input id="expense-date" type="date" required min="0001-01-01" max="9999-12-31"
+                value={form.expenseDate} onChange={e => setForm({ ...form, expenseDate: e.target.value })} />
+              <input placeholder="Description"  required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
               <input type="number" step="0.01" min="0.01" placeholder="Amount ($)" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
               <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
                 <option value="Groceries">Groceries</option>
