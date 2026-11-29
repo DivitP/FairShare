@@ -16,7 +16,7 @@ const navigationItems = [
 
 export default function Dashboard({ username, onLogout }) {
   const [showAdd, setShowAdd] = useState(false)
-  const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', payer: '' })
+  const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries' })
   const [error, setError] = useState('')
   const [expenses, setExpenses] = useState([])
   const [groups, setGroups] = useState([])
@@ -181,8 +181,10 @@ export default function Dashboard({ username, onLogout }) {
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: '' }
   }
-  const roommates = [...new Set([username, ...expenses.map(e => e.payer)])].filter(Boolean)
-  const myBalance = calculateBalances(expenses, roommates)[username]?.net ?? 0
+  const roommates = selectedGroup?.members ?? []
+  const myBalance = roommates.includes(username)
+    ? calculateBalances(expenses, roommates)[username].net
+    : 0
 
   const handleAddExpense = async event => {
     event.preventDefault()
@@ -191,13 +193,12 @@ export default function Dashboard({ username, onLogout }) {
     setSavingExpense(true)
     setError('')
     try {
-      const payer = form.payer.trim() || username
-      const res = await fetch('/api/expenses', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer,groupId:selectedGroupId})})
+      const res = await fetch('/api/expenses', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer:username,groupId:selectedGroupId})})
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Could not save expense.')
       setExpenseReload(n => n + 1)
       setShowAdd(false)
-      setForm({description:'',amount:'',category:'Groceries',payer:''})
+      setForm({description:'',amount:'',category:'Groceries'})
     } catch(err) { setError(err.message) }
     finally { expensePending.current = false; setSavingExpense(false) }
   }
@@ -364,7 +365,6 @@ export default function Dashboard({ username, onLogout }) {
                 <option value="Dining">Dining</option>
                 <option value="Household">Household</option>
               </select>
-              <input placeholder={`Payer (default: ${username})`} value={form.payer} onChange={e => setForm({ ...form, payer: e.target.value })} />
               <div className="modal-actions">
                 <button className="dashboard-action" type="button" onClick={() => setShowAdd(false)}>Cancel</button>
                 <button className="dashboard-action dashboard-action-primary" type="submit" disabled={savingExpense}>{savingExpense ? "Saving…" : "Save"}</button>
