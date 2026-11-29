@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatUSD } from '../dashboard/dashboardPreviewData'
+import ContributionLeaderboard from './ContributionLeaderboard'
 
 function Breakdown({ title, rows, labelKey, total }) {
   return (
@@ -26,16 +27,24 @@ function Breakdown({ title, rows, labelKey, total }) {
   )
 }
 
-export default function SpendingInsights({ groupId, groupsLoading, groupsError }) {
+export default function SpendingInsights({ groupId, groupsLoading, groupsError, username }) {
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(Boolean(groupId))
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [refresh, setRefresh] = useState(0)
+
+  // Expenses can change in another tab, so reload when the page comes back into view.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') setRefresh(n => n + 1) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   useEffect(() => {
     if (!groupId) return
     const controller = new AbortController()
-    setLoading(true)
+    if (!summary) setLoading(true)
     setError('')
     fetch('/api/groups/' + groupId + '/insights/spending', { signal: controller.signal })
       .then(async response => {
@@ -47,7 +56,9 @@ export default function SpendingInsights({ groupId, groupsLoading, groupsError }
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load spending insights.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [groupId, retry])
+    // summary is only read to skip the spinner on background refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupId, retry, refresh])
 
   let status = null
   if (groupsLoading || loading) status = <p role="status">Loading insights…</p>
@@ -65,10 +76,13 @@ export default function SpendingInsights({ groupId, groupsLoading, groupsError }
         </div>
       </section>
       {status ? <div className="insights-status">{status}</div> : (
-        <div className="insights-grid">
-          <Breakdown title="By category" rows={summary.byCategory} labelKey="category" total={summary.total} />
-          <Breakdown title="By payer" rows={summary.byPayer} labelKey="payer" total={summary.total} />
-        </div>
+        <>
+          <div className="insights-grid">
+            <Breakdown title="By category" rows={summary.byCategory} labelKey="category" total={summary.total} />
+            <Breakdown title="By payer" rows={summary.byPayer} labelKey="payer" total={summary.total} />
+          </div>
+          <ContributionLeaderboard groupId={groupId} refresh={refresh} currentUser={username} />
+        </>
       )}
     </>
   )
