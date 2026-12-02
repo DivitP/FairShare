@@ -49,6 +49,7 @@ export default function Signup({ onSuccess }) {
             required
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            maxLength={50}
           />
         </div>
 
@@ -59,7 +60,9 @@ export default function Signup({ onSuccess }) {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            maxLength={128}
           />
+          <small className="input-hint">Must be at least 8 characters long.</small>
         </div>
 
         <button type="submit" disabled={isSubmitting}>
