@@ -1,6 +1,6 @@
 const LIMITS = {
-    username: { min: 1, max: 20 },
-    groupName: { min: 1, max: 20 },
+    username: { min: 1, max: 50 },
+    groupName: { min: 1, max: 100 },
     password: { min: 8, max: 128 }
 };
 
