@@ -28,6 +28,7 @@ export default function Dashboard({ username, onLogout }) {
   const isHistory = currentPage === 'Expenses'
   const isOverview = currentPage === 'Overview'
   const [showAdd, setShowAdd] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() })
   const [error, setError] = useState('')
   const [expenses, setExpenses] = useState([])
@@ -199,6 +200,18 @@ export default function Dashboard({ username, onLogout }) {
     ? calculateBalances(expenses, roommates)[username].net
     : 0
 
+  function startEditExpense(expense) {
+    setEditingId(expense.id)
+    setForm({
+      description: expense.description,
+      amount: (expense.amount / 100).toFixed(2),
+      category: expense.category,
+      expenseDate: expense.expense_date || todayLocal()
+    })
+    setError('')
+    setShowAdd(true)
+  }
+
   const handleAddExpense = async event => {
     event.preventDefault()
     if (expensePending.current || !selectedGroupId) return
@@ -206,11 +219,18 @@ export default function Dashboard({ username, onLogout }) {
     setSavingExpense(true)
     setError('')
     try {
-      const res = await fetch('/api/expenses', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer:username,groupId:selectedGroupId})})
+      let url = '/api/expenses'
+      let method = 'POST'
+      if (editingId !== null) {
+        url = '/api/expenses/' + editingId
+        method = 'PATCH'
+      }
+      const res = await fetch(url, {method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer:username,groupId:selectedGroupId})})
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Could not save expense.')
       setExpenseReload(n => n + 1)
       setShowAdd(false)
+      setEditingId(null)
       setForm({description:'',amount:'',category:'Groceries',expenseDate:todayLocal()})
     } catch(err) { setError(err.message) }
     finally { expensePending.current = false; setSavingExpense(false) }
@@ -311,7 +331,7 @@ export default function Dashboard({ username, onLogout }) {
               <button className="dashboard-action" type="button" disabled aria-describedby="dashboard-actions-note">
                 <DashboardIcon name="balances" />Settle up
               </button>
-              <button className="dashboard-action dashboard-action-primary" type="button" disabled={!selectedGroupId || savingExpense} onClick={() => setShowAdd(true)}>
+              <button className="dashboard-action dashboard-action-primary" type="button" disabled={!selectedGroupId || savingExpense} onClick={() => { setEditingId(null); setForm({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() }); setError(''); setShowAdd(true) }}>
                 <DashboardIcon name="plus" />Add expense
               </button>
               <span className="dashboard-actions-note" id="dashboard-actions-note">Settle up coming soon.</span>
@@ -353,14 +373,26 @@ export default function Dashboard({ username, onLogout }) {
                       <span>you {share.direction}</span>
                       <strong>{formatUSD(share.amount)}</strong>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteExpense(expense.id)}
-                      style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px 8px', fontSize: '15px' }}
-                      title="Delete expense"
-                    >
-                      ✕
-                    </button>
+                    {expense.payer === username && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditExpense(expense)}
+                          style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', padding: '4px 8px', fontSize: '13px' }}
+                          title="Edit expense"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExpense(expense.id)}
+                          style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px 8px', fontSize: '15px' }}
+                          title="Delete expense"
+                        >
+                          ✕
+                        </button>
+                      </>
+                    )}
                   </li>
                 )
               })}
@@ -371,9 +403,9 @@ export default function Dashboard({ username, onLogout }) {
       </main>
 
       {showAdd && (
-        <div className="modal-overlay" onClick={() => setShowAdd(false)}>
+        <div className="modal-overlay" onClick={() => { setShowAdd(false); setEditingId(null) }}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h3 style={{ margin: 0 }}>Add Expense</h3>
+            <h3 style={{ margin: 0 }}>{editingId !== null ? 'Edit Expense' : 'Add Expense'}</h3>
             {error && <p className="modal-error">{error}</p>}
             <form onSubmit={handleAddExpense}>
               <label htmlFor="expense-date">Expense date</label>
@@ -388,7 +420,7 @@ export default function Dashboard({ username, onLogout }) {
                 <option value="Household">Household</option>
               </select>
               <div className="modal-actions">
-                <button className="dashboard-action" type="button" onClick={() => setShowAdd(false)}>Cancel</button>
+                <button className="dashboard-action" type="button" onClick={() => { setShowAdd(false); setEditingId(null) }}>Cancel</button>
                 <button className="dashboard-action dashboard-action-primary" type="submit" disabled={savingExpense}>{savingExpense ? "Saving…" : "Save"}</button>
               </div>
             </form>
