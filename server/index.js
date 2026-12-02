@@ -135,9 +135,18 @@ app.post('/api/groups', requireSession(pool), async (req, res) => {
 })
 
 app.delete('/api/expenses/:id', requireSession(pool), requireGroup, async (req, res) => {
-  if (!/^[1-9][0-9]*$/.test(req.params.id)) return res.status(400).json({ message: 'Invalid expense ID.' })
-  const result = await pool.query('DELETE FROM expenses WHERE id=$1 AND group_id=$2', [req.params.id, req.groupId])
-  if (!result.rowCount) return res.status(404).json({ message: 'Expense not found.' })
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'Invalid expense ID.' })
+  }
+  const result = await pool.query('SELECT * FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
+  if (result.rows.length === 0) {
+    return res.status(404).json({ message: 'Expense not found.' })
+  }
+  if (result.rows[0].payer !== req.user.username) {
+    return res.status(403).json({ message: 'You can only delete your own expenses.' })
+  }
+  await pool.query('DELETE FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
   res.json({ success: true })
 })
 
