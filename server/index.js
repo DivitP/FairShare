@@ -134,10 +134,50 @@ app.post('/api/groups', requireSession(pool), async (req, res) => {
   }
 })
 
+app.patch('/api/expenses/:id', requireSession(pool), requireGroup, async (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'Invalid expense ID.' })
+  }
+
+  const description = req.body.description
+  const amount = req.body.amount
+  const category = req.body.category
+  const expenseDate = req.body.expenseDate
+  const cents = Math.round(Number(amount) * 100)
+
+  if (!description || !category || !expenseDate || isNaN(cents) || cents <= 0) {
+    return res.status(400).json({ message: 'Invalid or missing expense details.' })
+  }
+
+  const result = await pool.query('SELECT * FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
+  if (result.rows.length === 0) {
+    return res.status(404).json({ message: 'Expense not found.' })
+  }
+  if (result.rows[0].payer !== req.user.username) {
+    return res.status(403).json({ message: 'You can only edit your own expenses.' })
+  }
+
+  await pool.query(
+    'UPDATE expenses SET description = $1, amount = $2, category = $3, expense_date = $4 WHERE id = $5 AND group_id = $6',
+    [description.trim(), cents, category.trim(), expenseDate, id, req.groupId]
+  )
+  res.json({ success: true })
+})
+
 app.delete('/api/expenses/:id', requireSession(pool), requireGroup, async (req, res) => {
-  if (!/^[1-9][0-9]*$/.test(req.params.id)) return res.status(400).json({ message: 'Invalid expense ID.' })
-  const result = await pool.query('DELETE FROM expenses WHERE id=$1 AND group_id=$2', [req.params.id, req.groupId])
-  if (!result.rowCount) return res.status(404).json({ message: 'Expense not found.' })
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'Invalid expense ID.' })
+  }
+  const result = await pool.query('SELECT * FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
+  if (result.rows.length === 0) {
+    return res.status(404).json({ message: 'Expense not found.' })
+  }
+  if (result.rows[0].payer !== req.user.username) {
+    return res.status(403).json({ message: 'You can only delete your own expenses.' })
+  }
+  await pool.query('DELETE FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
   res.json({ success: true })
 })
 
