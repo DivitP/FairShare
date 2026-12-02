@@ -4,6 +4,7 @@ const { registerInsightsRoutes } = require('./insights')
 const express = require('express')
 const cors = require('cors')
 const { Pool } = require('pg')
+const { LIMITS, validateLength } = require('./lengthvalidation');
 
 const { hashPassword, verifyPassword, initializeUsers } = require('./passwords')
 
@@ -26,6 +27,16 @@ app.post('/api/signup', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Username and password are required' })
   }
 
+  if (!validateLength(username, LIMITS.username)) {
+    return res.status(400).json({ sucesss:false, 
+      message: `Username must be between ${LIMITS.username.min} and ${LIMITS.username.max} characters`});
+  }
+
+  if (!validateLength(password, LIMITS.password)) {
+  return res.status(400).json({ success: false,
+    message: `Password must be between ${LIMITS.password.min} and ${LIMITS.password.max} characters`});
+  }
+
   try {
     const hash = await hashPassword(password)
     await pool.query('INSERT INTO users (username, password_hash) VALUES ($1, $2)', [username, hash])
@@ -42,6 +53,7 @@ app.post('/api/login', async (req, res) => {
   if (typeof username !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ success: false, message: 'Invalid username or password' })
   }
+
   try {
     const { rows } = await pool.query(
       'SELECT id, username, password_hash FROM users WHERE username = $1',

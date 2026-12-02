@@ -50,6 +50,7 @@ export default function Login({ onCreateAccount, initialMessage = '' }) {
         <div className="login-field">
           <label htmlFor="login-username">Username</label>
           <input
+            maxLength={50}
             id="login-username"
             name="username"
             type="text"
@@ -63,6 +64,7 @@ export default function Login({ onCreateAccount, initialMessage = '' }) {
         <div className="login-field">
           <label htmlFor="login-password">Password</label>
           <input
+            maxLength={128}
             id="login-password"
             name="password"
             type="password"
