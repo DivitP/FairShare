@@ -40,10 +40,6 @@ Create an account, sign in, and use **Add expense** on the dashboard.
 - Database authentication errors: check your role and `DATABASE_URL`.
 - Port occupied: stop the conflicting process; changing API ports also requires updating `vite.config.mjs`.
 
-## Current limitations
-Saved expenses reload from PostgreSQL, but overview totals are not yet per-person balances.
-Groups, settlements, and several navigation items are unfinished. Server-side access control is still required before public use.
-
 ## Groups and shared expenses
 Signed-in users can create a group or join using its six-character invite code.
 Select a group in the sidebar before adding expenses. Group members can view,
