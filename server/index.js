@@ -95,6 +95,11 @@ app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) =
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
+//[GenAI Use] Prompt:"Modify the POST /api/expenses endpoint to insert a new expense and 
+// automatically save each current group member's share in the expense_splits table. 
+// Divide the expense equally among the group members, distribute leftover cents, 
+// use a single PostgreSQL query"
+//Context: Given index.js file
 const { rows } = await pool.query(
   `WITH new_expense AS (
      INSERT INTO expenses
@@ -123,6 +128,9 @@ const { rows } = await pool.query(
    )
    SELECT e.*, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date
    FROM new_expense e`,
+//[GenAI Use] LLM Response End
+//[GenAI Use] Reflection: I believe the code does what it is intended, which is to insert a new expense,
+//retrieve and number group members, and properly calculate and insert each member's expense share. 
   [
     description.trim(),
     cents,
@@ -252,6 +260,12 @@ async function start() {
       payer TEXT
     )
   `)
+
+  //[GenAI Use] Prompt: Create the database tables needed for roommate groups. 
+  // Each group should have an ID, name, unique invite code, and user that created the group. 
+  // Create a group_members table that associates users with groups and make sure each user
+  // can only be added once to one specific group.
+  //[GenAI Use] LLM Response Start
   await pool.query(`
     CREATE TABLE IF NOT EXISTS roommate_groups (
     id SERIAL PRIMARY KEY,
@@ -263,6 +277,9 @@ async function start() {
     group_id INTEGER REFERENCES roommate_groups(id) ON DELETE CASCADE,
     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     PRIMARY KEY (group_id, user_id))`)
+// [GenAI Use] LLM Response End
+// [GenAI Use] It seems to properly initialize
+// the roommate group databases and the necessary associations for group_members. 
 
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
