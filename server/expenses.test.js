@@ -47,19 +47,19 @@ test('LIKE wildcards in a search are matched literally', () => {
 test('history query adds filters with AND and keeps group scope and date order', () => {
   const none = buildHistoryQuery(7)
   assert.deepEqual(none.params, [7])
-  assert.match(none.text, /WHERE group_id = \$1\s+ORDER BY expenses\.expense_date DESC NULLS LAST, expenses\.id DESC/)
+  assert.match(none.text, /WHERE e\.group_id = \$1\s+ORDER BY e\.expense_date DESC NULLS LAST, e\.id DESC/)
 
   const q = buildHistoryQuery(7, { q: 'Rent' })
   assert.deepEqual(q.params, [7, '%Rent%'])
-  assert.match(q.text, /group_id = \$1 AND description ILIKE \$2 ESCAPE/)
+  assert.match(q.text, /e\.group_id = \$1 AND e\.description ILIKE \$2 ESCAPE/)
 
   const category = buildHistoryQuery(7, { category: 'Food' })
   assert.deepEqual(category.params, [7, 'Food'])
-  assert.match(category.text, /group_id = \$1 AND category = \$2/)
+  assert.match(category.text, /e\.group_id = \$1 AND e\.category = \$2/)
 
   const both = buildHistoryQuery(7, { q: 'pizza', category: 'Food' })
   assert.deepEqual(both.params, [7, '%pizza%', 'Food'])
-  assert.match(both.text, /group_id = \$1 AND description ILIKE \$2 ESCAPE '\\' AND category = \$3/)
+  assert.match(both.text, /e\.group_id = \$1 AND e\.description ILIKE \$2 ESCAPE '\\' AND e\.category = \$3/)
 })
 
 test('history route enforces sign-in and membership before filtering', async () => {
@@ -128,7 +128,7 @@ test('history filters against PostgreSQL', { skip: !process.env.TEST_DATABASE_UR
       CREATE TABLE login_sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER REFERENCES users(id), expires_at TIMESTAMPTZ);
       CREATE TABLE roommate_groups (id SERIAL PRIMARY KEY, name TEXT);
       CREATE TABLE group_members (group_id INTEGER REFERENCES roommate_groups(id), user_id INTEGER REFERENCES users(id));
-      CREATE TABLE expenses (id SERIAL PRIMARY KEY, description TEXT, amount INTEGER, category TEXT, payer TEXT,
+      CREATE TABLE expenses (id SERIAL PRIMARY KEY, description TEXT, amount INTEGER, category TEXT, payer TEXT, payer_id INTEGER REFERENCES users(id),
         group_id INTEGER REFERENCES roommate_groups(id), expense_date DATE);
       INSERT INTO users (username) VALUES ('alice'), ('bob');
       INSERT INTO roommate_groups (name) VALUES ('Dorm'), ('Trip');

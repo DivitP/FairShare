@@ -1,6 +1,6 @@
 const { initializePayments, registerPaymentRoutes } = require('./payments')
 const { normalizeGroupName, createGroup, requireGroupMember } = require('./groups')
-const { registerExpenseHistoryRoute } = require('./expenses')
+const { registerExpenseHistoryRoute, migrateExpensePayers, EXPENSE_COLUMNS, EXPENSE_FROM } = require('./expenses')
 const { registerInsightsRoutes } = require('./insights')
 const express = require('express')
 const cors = require('cors')
@@ -78,7 +78,7 @@ registerExpenseHistoryRoute(app, pool, [requireSession(pool), requireGroup])
 registerInsightsRoutes(app, pool, [requireSession(pool), requireGroup])
 
 app.get('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
-  const { rows } = await pool.query(`SELECT expenses.*, to_char(expense_date, 'YYYY-MM-DD') AS expense_date FROM expenses WHERE group_id=$1 ORDER BY id DESC`, [req.groupId])
+  const { rows } = await pool.query(`SELECT ${EXPENSE_COLUMNS} FROM ${EXPENSE_FROM} WHERE e.group_id=$1 ORDER BY e.id DESC`, [req.groupId])
   res.json({ expenses: rows })
 })
 
@@ -95,9 +95,15 @@ app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) =
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
+  // The payer is always the signed-in user, stored by ID. The username is kept
+  // in `payer` too so older code and exports still have a readable name.
   const { rows } = await pool.query(
-    `INSERT INTO expenses (description, amount, category, payer, group_id, expense_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *, to_char(expense_date, 'YYYY-MM-DD') AS expense_date`,
-    [description.trim(), cents, category.trim(), req.user.username, req.groupId, expenseDate])
+    `WITH e AS (
+       INSERT INTO expenses (description, amount, category, payer, payer_id, group_id, expense_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *
+     )
+     SELECT ${EXPENSE_COLUMNS} FROM e LEFT JOIN users u ON u.id = e.payer_id`,
+    [description.trim(), cents, category.trim(), req.user.username, req.user.id, req.groupId, expenseDate])
   res.json({ success: true, expense: rows[0] })
 })
 
@@ -167,7 +173,7 @@ app.patch('/api/expenses/:id', requireSession(pool), requireGroup, async (req, r
   if (result.rows.length === 0) {
     return res.status(404).json({ message: 'Expense not found.' })
   }
-  if (result.rows[0].payer !== req.user.username) {
+  if (result.rows[0].payer_id !== req.user.id) {
     return res.status(403).json({ message: 'You can only edit your own expenses.' })
   }
 
@@ -187,7 +193,7 @@ app.delete('/api/expenses/:id', requireSession(pool), requireGroup, async (req, 
   if (result.rows.length === 0) {
     return res.status(404).json({ message: 'Expense not found.' })
   }
-  if (result.rows[0].payer !== req.user.username) {
+  if (result.rows[0].payer_id !== req.user.id) {
     return res.status(403).json({ message: 'You can only delete your own expenses.' })
   }
   await pool.query('DELETE FROM expenses WHERE id = $1 AND group_id = $2', [id, req.groupId])
@@ -228,6 +234,7 @@ async function start() {
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_group_id_idx ON expenses(group_id)')
+  await migrateExpensePayers(pool)
   await initializePayments(pool)
   app.listen(PORT, () => console.log(`Server is running on port ${PORT}`))
 }
