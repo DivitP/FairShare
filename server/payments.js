@@ -1,3 +1,6 @@
+// [GenAI Use] Context: This was a follow-up in chat. The agent read the existing Express server, PostgreSQL setup, session middleware and group-membership tables before implementing this task.
+// [GenAI Use] Prompt: "Add payment storage and an authenticated endpoint. Validate sender, recipient, group membership, amount, and date."
+// [GenAI Use] LLM Response Start
 async function initializePayments(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS payments (
     id SERIAL PRIMARY KEY,
@@ -83,5 +86,7 @@ function registerPaymentRoutes(app, pool, requireSession) {
     }
   })
 }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Taking the sender from the session avoids trusting a sender ID in the form. Temporary API tests checked outsiders, self-payments, bad amounts/dates, and concurrent retries; the same request was saved only once.
 
 module.exports = { initializePayments, registerPaymentRoutes }

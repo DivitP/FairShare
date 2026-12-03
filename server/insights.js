@@ -1,5 +1,3 @@
-// Spending totals for a group. Only rows in `expenses` are counted, so
-// settle-up payments (stored separately in `payments`) never show up here.
 async function getSpendingSummary(pool, groupId) {
   const [byCategory, byPayer] = await Promise.all([
     pool.query(
@@ -22,9 +20,6 @@ async function getSpendingSummary(pool, groupId) {
   }
 }
 
-// Ranks the group's current members by how much they've paid for shared
-// expenses. Members who haven't paid anything are included with 0, and
-// members with the same total share a rank (1, 1, 3) and are listed by name.
 async function getContributionLeaderboard(pool, groupId) {
   const { rows } = await pool.query(
     `SELECT u.id, u.username,

@@ -1,5 +1,6 @@
 import { formatUSD } from './dashboardPreviewData'
 
+
 export default function MemberBalances({ members, balances, username, loading, error, onRetry }) {
   return (
     <section className="dashboard-expenses member-balances" aria-labelledby="member-balances-heading" aria-busy={loading}>

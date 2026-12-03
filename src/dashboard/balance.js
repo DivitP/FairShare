@@ -55,6 +55,5 @@ export function calculateBalances(expenses, roommates, payments = []) {
     if (balances[payment.sender]) balances[payment.sender].net += payment.amount_cents
     if (balances[payment.recipient]) balances[payment.recipient].net -= payment.amount_cents
   }
-
   return balances
 }

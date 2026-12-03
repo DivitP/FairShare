@@ -34,7 +34,6 @@ export default function SpendingInsights({ groupId, groupsLoading, groupsError, 
   const [retry, setRetry] = useState(0)
   const [refresh, setRefresh] = useState(0)
 
-  // Expenses can change in another tab, so reload when the page comes back into view.
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') setRefresh(n => n + 1) }
     document.addEventListener('visibilitychange', onVisible)
@@ -56,8 +55,6 @@ export default function SpendingInsights({ groupId, groupsLoading, groupsError, 
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load spending insights.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-    // summary is only read to skip the spinner on background refreshes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, retry, refresh])
 
   let status = null

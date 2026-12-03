@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const { Pool } = require('pg')
 const { normalizeGroupName, createGroup } = require('./groups')
 
+// [GenAI Use] Prompt (from project chat): "Create tests that trim and validate the group name, rejecting empty names and setting a reasonable length limit."
+// [GenAI Use] LLM Response Start
 test('group names are trimmed and limited to 1–100 characters', () => {
   for (const value of [null, undefined, 42, {}, '', '   ', 'a'.repeat(101)]) {
     assert.equal(normalizeGroupName(value), null)
@@ -44,3 +46,5 @@ test('atomic creation, collision retry, exhaustion and membership rollback', {
     await admin.end()
   }
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: These checks exercise failures that a successful create request would miss. They passed with a temporary database. The database test skips when TEST_DATABASE_URL is missing, so the unit-only run is not enough.

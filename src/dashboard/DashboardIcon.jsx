@@ -1,3 +1,5 @@
+// [GenAI Use] Prompt: "Add Overview, Expenses, Balances, Upcoming, Insights, and Activity with icons that match similarly to the reference design."
+// [GenAI Use] LLM Response Start
 export default function DashboardIcon({ name }) {
   const paths = {
     arrow: 'M5 12h14 M14 7l5 5-5 5',
@@ -23,4 +25,5 @@ export default function DashboardIcon({ name }) {
     </svg>
   )
 }
-
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: The path map keeps the icons reusable instead of repeating SVG markup in every button. The build passed with these paths, and the link/button text supplies the accessible name. Some icons were removed later on.

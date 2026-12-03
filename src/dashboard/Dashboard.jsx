@@ -201,6 +201,8 @@ export default function Dashboard({ username, onLogout }) {
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
   }
+// [GenAI Use] Related prompt: See the settlement-form prompt in src/payments/Settle.jsx.
+// [GenAI Use] LLM Response Start
   const [showSettle, setShowSettle] = useState(false)
   const [paymentData, setPaymentData] = useState({groupId:null,members:[],payments:[]})
   const [paymentError, setPaymentError] = useState('')
@@ -235,6 +237,8 @@ export default function Dashboard({ username, onLogout }) {
     setPaymentReload(n => n + 1)
     setGroupsReload(n => n + 1)
   }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Payments adjust the existing balance rather than changing spending totals. Tests covered partial and full payments and a UI balance refresh. A later audit found that editing an expense amount could leave saved shares outdated.
 
   function startEditExpense(expense) {
     setEditingId(expense.id)
@@ -278,6 +282,8 @@ export default function Dashboard({ username, onLogout }) {
       setExpenseReload(n => n + 1)
     } catch(err) { setError(err.message) }
   }
+  // [GenAI Use] Prompt summary: Build the FairShare dashboard from the reference with the segmented F logo, workspace sidebar, group selection, navigation and header. Add the welcome section, balance cards, expense rows and group/expense dialogs. Connect history and Insights navigation, then add the payment form and individual roommate balances.
+  // [GenAI Use] LLM Response Start
   return (
     <div className="dashboard-page">
       <aside className="dashboard-sidebar" aria-label="Dashboard sidebar">
@@ -286,6 +292,7 @@ export default function Dashboard({ username, onLogout }) {
             fill="currentColor" aria-hidden="true" focusable="false">
             <path d="M2 4 27 2 21 10 3 11z M3 15 19 14 13 22 4 23z M4 27 11 26 5 33z" />
           </svg>
+
           <span>fairshare<span className="dashboard-brand-dot">.</span></span>
         </div>
 
@@ -394,6 +401,8 @@ export default function Dashboard({ username, onLogout }) {
               </div>
             )}
             <ul className="dashboard-expense-list">
+              {/* [GenAI Use] Prompt: "Write the React JSX to loop through my expenses array and render each expense row showing the description, payer, amount, category, and whether I lent or borrowed money." */}
+              {/* [GenAI Use] LLM Response Start */}
               {expenses.map(expense => {
                 const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
 
@@ -409,6 +418,8 @@ export default function Dashboard({ username, onLogout }) {
                       <span>you {share.direction}</span>
                       <strong>{formatUSD(share.amount)}</strong>
                     </div>
+                    {/* [GenAI Use] Prompt: "Add Edit and Delete buttons to the expense row that only appear when the logged-in user is the payer." */}
+                    {/* [GenAI Use] LLM Response Start */}
                     {expense.payer === username && (
                       <>
                         <button
@@ -429,9 +440,13 @@ export default function Dashboard({ username, onLogout }) {
                         </button>
                       </>
                     )}
+                    {/* [GenAI Use] LLM Response End */}
+                    {/* [GenAI Use] Reflection: Checked the logic and tested it in the browser by logging in as two different users to confirm the edit and delete buttons only show up on my own expenses. */}
                   </li>
                 )
               })}
+              {/* [GenAI Use] LLM Response End */}
+              {/* [GenAI Use] Reflection: Walked through how the row renders and verified it in the browser by adding expenses as different roommates and checking that the lent and borrowed amounts updated. */}
             </ul>
           </section>
           </>}
@@ -441,6 +456,8 @@ export default function Dashboard({ username, onLogout }) {
       {showSettle && <Settle key={selectedGroupId} groupId={selectedGroupId} members={paymentData.members} username={username}
         onClose={()=>setShowSettle(false)}
         onSaved={()=>{setShowSettle(false);setPaymentNotice('Payment recorded.');setPaymentReload(n=>n+1);setExpenseReload(n=>n+1)}} />}
+      {/* [GenAI Use] Prompt: "Can you write a simple React popup form to add an expense with fields for date, description, amount, and category, and close it when clicking outside?" */}
+      {/* [GenAI Use] LLM Response Start */}
       {showAdd && (
         <div className="modal-overlay" onClick={() => { setShowAdd(false); setEditingId(null) }}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
@@ -466,6 +483,8 @@ export default function Dashboard({ username, onLogout }) {
           </div>
         </div>
       )}
+      {/* [GenAI Use] LLM Response End */}
+      {/* [GenAI Use] Reflection: Makes sense why stopPropagation is needed here. I tested it in the browser by clicking inside the form and outside on the backdrop to make sure it only closes when clicking outside. */}
       {showGroupOptions && (
         <dialog className="modal-content group-dialog" aria-labelledby="group-options-title"
           ref={node => { if (node && !node.open) node.showModal() }}
@@ -537,4 +556,6 @@ export default function Dashboard({ username, onLogout }) {
       )}
     </div>
   )
+  // [GenAI Use] LLM Response End
+  // [GenAI Use] Reflection: Reusing the icon, card and form components keeps the dashboard consistent. The build passed, and recorded UI tests covered group selection, history navigation, payment submission and roommate balance updates. This markup also includes later team edits.
 }

@@ -16,6 +16,8 @@ export default function App() {
   React.useEffect(() => {
     if (!dashboardRequested) return
     const controller = new AbortController()
+    // [GenAI Use] Prompt: "Have the dashboard check the session with the server"
+    // [GenAI Use] LLM Response Start
     async function checkSession() {
       try {
         const response = await fetch('/api/session', { signal: controller.signal })
@@ -30,6 +32,8 @@ export default function App() {
         if (!controller.signal.aborted) setSessionError('Could not check your session.')
       }
     }
+    // [GenAI Use] LLM Response End
+    // [GenAI Use] Reflection: The server decides whether the session is valid. Session lookup tests checked valid cookies and rejected cookies after logout.
     checkSession()
     return () => controller.abort()
   }, [dashboardRequested])

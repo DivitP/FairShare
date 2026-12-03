@@ -23,9 +23,8 @@ async function attachExpenseParticipants(pool, expenses) {
   return expenses
 }
 
-// Reads the optional `q` (description search) and `category` filters from a
-// query string. Blank values mean "no filter". Repeated or oversized values are
-// rejected so the SQL below always receives a single short string.
+// [GenAI Use] Prompt: "Role: backend engineer proficient in NodeJS, Express and PostgreSQL. Context: My app stores shared group expenses in Postgres, and the expense history endpoint needs optional search and category filters. Task: Write functions that validate the q and category query parameters and build a parameterized SQL query for them. Criteria: Case-insensitive description search, exact category match, combine filters with AND, treat % and _ literally, reject repeated or overly long values, and keep sorting newest first."
+// [GenAI Use] LLM Response Start
 function parseHistoryFilters(query = {}) {
   const filters = {}
   for (const name of ['q', 'category']) {
@@ -44,13 +43,10 @@ function parseHistoryFilters(query = {}) {
   return { filters }
 }
 
-// Escapes LIKE wildcards so a search for "50%" matches the literal text.
 function escapeLike(value) {
   return value.replace(/[\\%_]/g, '\\$&')
 }
 
-// Builds the history query for one group. Filters are combined with AND:
-// a case-insensitive substring match on description and an exact category match.
 function buildHistoryQuery(groupId, { q = '', category = '' } = {}) {
   const params = [groupId]
   const conditions = ['group_id = $1']
@@ -67,9 +63,9 @@ function buildHistoryQuery(groupId, { q = '', category = '' } = {}) {
      ORDER BY expenses.expense_date DESC NULLS LAST, expenses.id DESC`
   return { text, params }
 }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: I don't know SQL, but this AI response taught me some intuitions related to SQL including how to parameter and making search case-insesntitive. Also learned that % and __ means something in SQL so we have to look at those symbols literally
 
-// Returns the filtered expenses plus the group's unfiltered category list and
-// total, so the UI can fill the category dropdown and show "x of y" counts.
 async function getExpenseHistory(pool, groupId, filters) {
   const query = buildHistoryQuery(groupId, filters)
   const [expenses, summary] = await Promise.all([

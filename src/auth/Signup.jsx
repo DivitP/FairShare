@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+// [GenAI Use] Related prompt: See the authentication-flow notes in src/App.jsx.
+// [GenAI Use] LLM Response Start
 export default function Signup({ onSuccess }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -74,3 +76,5 @@ export default function Signup({ onSuccess }) {
     </div>
   )
 }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Returning to sign-in after registration fits this flow. The recorded signup/login API checks passed. The original signup form and later length limits also include teammate work.

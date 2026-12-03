@@ -95,6 +95,12 @@ app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) =
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
+//[GenAI Use] Prompt:"Modify the POST /api/expenses endpoint to insert a new expense and 
+// automatically save each current group member's share in the expense_splits table. 
+// Divide the expense equally among the group members, distribute leftover cents, 
+// use a single PostgreSQL query"
+//Context: Given index.js file
+// [GenAI Use] LLM Response Start
 const { rows } = await pool.query(
   `WITH new_expense AS (
      INSERT INTO expenses
@@ -123,6 +129,9 @@ const { rows } = await pool.query(
    )
    SELECT e.*, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date
    FROM new_expense e`,
+//[GenAI Use] LLM Response End
+//[GenAI Use] Reflection: I believe the code does what it is intended, which is to insert a new expense,
+//retrieve and number group members, and properly calculate and insert each member's expense share. 
   [
     description.trim(),
     cents,
@@ -136,6 +145,8 @@ const { rows } = await pool.query(
 res.json({ success: true, expense: rows[0] })
 })
 
+// [GenAI Use] Prompt: "Join groups by code. Associate expenses with a group. Restrict expense access to that group’s members."
+// [GenAI Use] LLM Response Start
 app.post('/api/groups/join', requireSession(pool), async (req, res) => {
   const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : ''
   if (!/^[A-Z0-9]{6}$/.test(code)) return res.status(400).json({ message: 'Enter a six-character invite code.' })
@@ -144,9 +155,15 @@ app.post('/api/groups/join', requireSession(pool), async (req, res) => {
   await pool.query('INSERT INTO group_members (group_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [rows[0].id, req.user.id])
   res.json({ success: true, group: rows[0] })
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Using ON CONFLICT makes joining twice safe. Tests checked valid, invalid and unknown codes, plus repeated joins without duplicate membership.
 
+// [GenAI Use] Prompt: "Add an authenticated GET /api/groups endpoint returning only groups the user belongs to."
+// [GenAI Use] LLM Response Start
 app.get('/api/groups', requireSession(pool), async (req, res) => {
   try {
+    // [GenAI Use] Prompt: "Update this PostgreSQL query so each group also returns an array of its member usernames."
+    // [GenAI Use] LLM Response Start
     const { rows } = await pool.query(
       `SELECT g.id, g.name, g.invite_code,
               ARRAY(
@@ -159,11 +176,15 @@ app.get('/api/groups', requireSession(pool), async (req, res) => {
        FROM roommate_groups g
        JOIN group_members m ON m.group_id = g.id
        WHERE m.user_id = $1 ORDER BY g.id DESC`, [req.user.id])
+    // [GenAI Use] LLM Response End
+    // [GenAI Use] Reflection: Went over the SQL query and confirmed it returns what we need. I tested it in the browser by joining a group with two accounts and checking that both usernames showed up in the balances.
     res.json({ groups: rows })
   } catch {
     res.status(500).json({ success: false, message: 'Could not load your groups.' })
   }
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: The membership join returns only the signed-in user's groups. Tests checked two users could not list each other's private groups. The member-name aggregation was added later.
 
 app.post('/api/groups', requireSession(pool), async (req, res) => {
   const name = normalizeGroupName(req.body?.name)
@@ -248,6 +269,12 @@ async function start() {
       payer TEXT
     )
   `)
+
+  //[GenAI Use] Prompt: Create the database tables needed for roommate groups. 
+  // Each group should have an ID, name, unique invite code, and user that created the group. 
+  // Create a group_members table that associates users with groups and make sure each user
+  // can only be added once to one specific group.
+  //[GenAI Use] LLM Response Start
   await pool.query(`
     CREATE TABLE IF NOT EXISTS roommate_groups (
     id SERIAL PRIMARY KEY,
@@ -259,6 +286,9 @@ async function start() {
     group_id INTEGER REFERENCES roommate_groups(id) ON DELETE CASCADE,
     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
     PRIMARY KEY (group_id, user_id))`)
+// [GenAI Use] LLM Response End
+// [GenAI Use] It seems to properly initialize
+// the roommate group databases and the necessary associations for group_members. 
 
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
@@ -271,7 +301,6 @@ async function start() {
     PRIMARY KEY (expense_id, user_id)
   )
 `)
-
 await pool.query(
   'CREATE INDEX IF NOT EXISTS expense_splits_user_id_idx ON expense_splits(user_id)'
 )

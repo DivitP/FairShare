@@ -1,3 +1,7 @@
+/*
+ * [GenAI Use] Prompt summary: Style the FairShare login form to match the reference image's css theme. Keep the welcome heading, credential fields, sign-in button and create-account link centered on the page, using a blue theme.
+ * [GenAI Use] LLM Response Start
+ */
 /* Keep the whole form centered, with natural scrolling on short screens. */
 .auth-page {
   min-height: 100vh;
@@ -149,6 +153,10 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+/*
+ * [GenAI Use] LLM Response End
+ * [GenAI Use] Reflection: The form layout makes sense because the container handles centering and the inputs fill its width. DOM checks confirmed that login rendered after the refactor. The current form uses a username rather than email.
+ */
 
 .input-hint {
   display: block;

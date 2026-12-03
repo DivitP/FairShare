@@ -14,7 +14,6 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
   const [retry, setRetry] = useState(0)
   const latestRequest = useRef(0)
 
-  // Wait until typing pauses before searching.
   useEffect(() => {
     const timer = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
@@ -23,10 +22,10 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
   const filters = { q: appliedSearch, category }
   const requestKey = groupId + '|' + appliedSearch + '|' + category
 
+// [GenAI Use] Prompt: "Role: senior React developer. Context: My roommate expense app has an expense history page where users can search expenses by description, filter by category, and switch between groups. Task: Write the useEffect that fetches the filtered history from /api/groups/:groupId/expenses whenever the group or filters change. Criteria: Cancel outdated requests and make sure a slow older response can never overwrite newer results or show another group's expenses."
+// [GenAI Use] LLM Response Start
   useEffect(() => {
     if (!groupId) return
-    // Abort the previous request and ignore any response that is not the latest,
-    // so results never belong to an older filter or a different group.
     const requestId = ++latestRequest.current
     const controller = new AbortController()
     const isCurrent = () => !controller.signal.aborted && requestId === latestRequest.current
@@ -54,9 +53,9 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
     }
     load()
     return () => controller.abort()
-    // requestKey covers groupId and both filters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey, retry])
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: I learned how to properly fetch the history from the endpoint, while filtering so slower older responses dont overwrite new ones
 
   function clearFilters() {
     setSearch('')
@@ -66,8 +65,6 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
 
   const filtered = hasActiveFilters(filters)
   const controlsActive = hasActiveFilters({ q: search, category })
-  // Only show results fetched for the group on screen; while a new filter loads,
-  // keep the previous results for this group visible instead of flashing empty.
   const hasGroupData = Boolean(groupId) && history.groupId === groupId
   const showInitialLoading = groupsLoading || (loading && !hasGroupData)
   const { expenses, total } = hasGroupData ? history : emptyHistory
@@ -139,6 +136,7 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
                   <span>Full amount</span>
                   <strong>{formatUSD(expense.amount)}</strong>
                 </div>
+
               </li>
             ))}
           </ul>

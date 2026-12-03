@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+// [GenAI Use] Related prompt: See the session-flow prompt in src/App.jsx.
+// [GenAI Use] LLM Response Start
 export default function Login({ onCreateAccount, initialMessage = '' }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -102,3 +104,5 @@ export default function Login({ onCreateAccount, initialMessage = '' }) {
     </section>
   )
 }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: The form now lets the server establish the session before opening the dashboard. Login and session checks passed in the recorded tests; the browser does not need to read the cookie.
