@@ -356,7 +356,7 @@ export default function Dashboard({ username, onLogout }) {
             <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
               description="To collect from roommates" icon="up" variant="blue" />
             <SummaryCard label="You owe" amount={myBalance < 0 ? Math.abs(myBalance) : 0}
-              description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
+              description={myBalance < 0 ? "To pay back" : null} icon="arrow" />
           </section>
 
           }
