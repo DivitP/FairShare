@@ -97,3 +97,19 @@ sequenceDiagram
 
 After a save or refresh, the dashboard loads the group's expenses from the API.
 It uses those rows and the group's members to calculate each roommate's balance.
+
+## Tests
+
+Run `npm test` for unit and API tests. To include the PostgreSQL integration
+tests and both browser tests, create a separate local database once:
+
+```sh
+createdb fairshare_test
+export TEST_DATABASE_URL='postgresql://localhost:5432/fairshare_test'
+npx playwright install chromium
+npm test && npm run test:e2e
+```
+
+The browser tests start the API and Vite automatically. Stop any development
+servers on ports 5001 and 5173 first. The tests create new accounts and groups
+on each run. Use the test database so your regular app data stays separate.
