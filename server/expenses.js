@@ -1,4 +1,27 @@
 const MAX_FILTER_LENGTH = 100
+async function attachExpenseParticipants(pool, expenses) {
+  if (expenses.length === 0) return []
+
+  const expenseIds = expenses.map(expense => expense.id)
+  const { rows } = await pool.query(
+    `SELECT es.expense_id, es.user_id, u.username, es.share_amount
+     FROM expense_splits es
+     JOIN users u ON u.id = es.user_id
+     WHERE es.expense_id = ANY($1::int[])
+     ORDER BY es.expense_id, es.user_id`,
+    [expenseIds]
+  )
+
+  for (const expense of expenses) {
+    expense.participants = rows.filter(row => row.expense_id === expense.id)
+    .map(row => ({
+        user_id: row.user_id,
+        username: row.username,
+        share_amount: row.share_amount
+      }))
+  }
+  return expenses
+}
 
 // Reads the optional `q` (description search) and `category` filters from a
 // query string. Blank values mean "no filter". Repeated or oversized values are
@@ -74,6 +97,7 @@ function registerExpenseHistoryRoute(app, pool, guards) {
 
 module.exports = {
   MAX_FILTER_LENGTH,
+  attachExpenseParticipants,
   parseHistoryFilters,
   escapeLike,
   buildHistoryQuery,

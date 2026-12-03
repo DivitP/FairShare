@@ -1,6 +1,6 @@
 const { initializePayments, registerPaymentRoutes } = require('./payments')
 const { normalizeGroupName, createGroup, requireGroupMember } = require('./groups')
-const { registerExpenseHistoryRoute } = require('./expenses')
+const { registerExpenseHistoryRoute, attachExpenseParticipants } = require('./expenses')
 const { registerInsightsRoutes } = require('./insights')
 const express = require('express')
 const cors = require('cors')
@@ -79,7 +79,7 @@ registerInsightsRoutes(app, pool, [requireSession(pool), requireGroup])
 
 app.get('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
   const { rows } = await pool.query(`SELECT expenses.*, to_char(expense_date, 'YYYY-MM-DD') AS expense_date FROM expenses WHERE group_id=$1 ORDER BY id DESC`, [req.groupId])
-  res.json({ expenses: rows })
+  res.json({ expenses: await attachExpenseParticipants(pool, rows) })
 })
 
 app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
@@ -95,10 +95,45 @@ app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) =
       || !Number.isSafeInteger(cents) || cents <= 0 || cents > 2147483647) {
     return res.status(400).json({ message: 'Invalid or missing expense details.' })
   }
-  const { rows } = await pool.query(
-    `INSERT INTO expenses (description, amount, category, payer, group_id, expense_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *, to_char(expense_date, 'YYYY-MM-DD') AS expense_date`,
-    [description.trim(), cents, category.trim(), req.user.username, req.groupId, expenseDate])
-  res.json({ success: true, expense: rows[0] })
+const { rows } = await pool.query(
+  `WITH new_expense AS (
+     INSERT INTO expenses
+       (description, amount, category, payer, group_id, expense_date)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING *
+   ),
+   members AS (
+     SELECT user_id,
+            ROW_NUMBER() OVER (ORDER BY user_id) AS member_number,
+            COUNT(*) OVER () AS member_count
+     FROM group_members
+     WHERE group_id = $5
+   ),
+   saved_splits AS (
+     INSERT INTO expense_splits (expense_id, user_id, share_amount)
+     SELECT
+       e.id,
+       m.user_id,
+       ($2 / m.member_count) +
+       CASE WHEN m.member_number <= ($2 % m.member_count)
+            THEN 1 ELSE 0 END
+     FROM new_expense e
+     CROSS JOIN members m
+     RETURNING expense_id
+   )
+   SELECT e.*, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date
+   FROM new_expense e`,
+  [
+    description.trim(),
+    cents,
+    category.trim(),
+    req.user.username,
+    req.groupId,
+    expenseDate
+  ]
+)
+
+res.json({ success: true, expense: rows[0] })
 })
 
 app.post('/api/groups/join', requireSession(pool), async (req, res) => {
@@ -228,6 +263,18 @@ async function start() {
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_group_id_idx ON expenses(group_id)')
+  await pool.query(`
+  CREATE TABLE IF NOT EXISTS expense_splits (
+    expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    share_amount INTEGER NOT NULL CHECK (share_amount >= 0),
+    PRIMARY KEY (expense_id, user_id)
+  )
+`)
+
+await pool.query(
+  'CREATE INDEX IF NOT EXISTS expense_splits_user_id_idx ON expense_splits(user_id)'
+)
   await initializePayments(pool)
   app.listen(PORT, () => console.log(`Server is running on port ${PORT}`))
 }
