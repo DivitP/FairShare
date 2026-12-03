@@ -368,11 +368,11 @@ export default function Dashboard({ username, onLogout }) {
 
           {balancesReady && <section className="dashboard-summary-grid"  aria-label="Balance summaries">
             <SummaryCard label="Your total balance" amount={Math.abs(myBalance)}
-              description={myBalance > 0 ? "You're owed overall" : myBalance < 0 ? "You owe overall" : "You're all settled up"} icon="balances" variant="navy" />
+              description={myBalance > 0 ? "You're owed overall" : myBalance < 0 ? "You owe overall" : null} icon="balances" variant="navy" />
             <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
               description="To collect from roommates" icon="up" variant="blue" />
             <SummaryCard label="You owe" amount={myBalance < 0 ? Math.abs(myBalance) : 0}
-              description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
+              description={myBalance < 0 ? "To pay back" : null} icon="arrow" />
           </section>
 
           }
