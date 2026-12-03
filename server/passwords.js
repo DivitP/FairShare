@@ -16,6 +16,8 @@ async function verifyPassword(password, stored) {
   return timingSafeEqual(key, Buffer.from(match[2], 'hex'))
 }
 
+// [GenAI Use] Prompt: Move existing users to hashed passwords and keep their current logins working.
+// [GenAI Use] LLM Response Start
 async function initializeUsers(pool) {
   const db = await pool.connect()
   try {
@@ -43,5 +45,7 @@ async function initializeUsers(pool) {
     db.release()
   }
 }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: after every row has a hash, the old password column gets dropped. if an update fails, the transaction doesn't go through
 
 module.exports = { hashPassword, verifyPassword, initializeUsers }

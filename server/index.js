@@ -147,6 +147,8 @@ app.post('/api/groups/join', requireSession(pool), async (req, res) => {
 
 app.get('/api/groups', requireSession(pool), async (req, res) => {
   try {
+    // [GenAI Use] Prompt: "Update this PostgreSQL query so each group also returns an array of its member usernames."
+    // [GenAI Use] LLM Response Start
     const { rows } = await pool.query(
       `SELECT g.id, g.name, g.invite_code,
               ARRAY(
@@ -159,6 +161,8 @@ app.get('/api/groups', requireSession(pool), async (req, res) => {
        FROM roommate_groups g
        JOIN group_members m ON m.group_id = g.id
        WHERE m.user_id = $1 ORDER BY g.id DESC`, [req.user.id])
+    // [GenAI Use] LLM Response End
+    // [GenAI Use] Reflection: Went over the SQL query and confirmed it returns what we need. I tested it in the browser by joining a group with two accounts and checking that both usernames showed up in the balances.
     res.json({ groups: rows })
   } catch {
     res.status(500).json({ success: false, message: 'Could not load your groups.' })

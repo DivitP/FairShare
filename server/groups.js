@@ -45,8 +45,6 @@ async function createGroup(pool, name, userId, generateCode = createInviteCode) 
   }
 }
 
-// Resolves the group from the route, query or body and only continues when the
-// signed-in user (set by requireSession) is a member of it.
 function requireGroupMember(pool) {
   return async (req, res, next) => {
     const id = Number(req.params.groupId ?? req.query.groupId ?? req.body?.groupId)

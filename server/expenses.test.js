@@ -9,8 +9,6 @@ const { requireSession } = require('./sessions')
 
 const digest = token => crypto.createHash('sha256').update(token).digest('hex')
 
-// Starts the real history route (with the real session and membership guards)
-// on a random port and returns a fetch helper for it.
 async function startApp(pool) {
   const app = express()
   registerExpenseHistoryRoute(app, pool, [requireSession(pool), requireGroupMember(pool)])
@@ -62,6 +60,8 @@ test('history query adds filters with AND and keeps group scope and date order',
   assert.match(both.text, /group_id = \$1 AND description ILIKE \$2 ESCAPE '\\' AND category = \$3/)
 })
 
+// [GenAI Use] Prompt: "Role: QA engineer experienced with node:test and Express. Context: My expense history route is protected by session and group-membership middleware, and I want to test it without running a real database. Task: Write a test that stands up the real route with a mocked database pool. Criteria: Check that signed-out users get 401, non-members get 404, invalid filters get 400, no query runs for rejected requests, and switching groups applies the same filters to the new group."
+// [GenAI Use] LLM Response Start
 test('history route enforces sign-in and membership before filtering', async () => {
   const sessions = { [digest('a'.repeat(64))]: { id: 1, username: 'alice' } }
   const members = new Set(['10:1', '11:1'])
@@ -102,7 +102,6 @@ test('history route enforces sign-in and membership before filtering', async () 
     assert.equal(first.body.total, 3)
     assert.deepEqual(historyCalls.at(-1).params, [10, '%pizza%', 'Food'])
 
-    // Switching groups scopes the same filters to the new group.
     const second = await app.get('/api/groups/11/expenses?q=pizza&category=Food', alice)
     assert.equal(second.status, 200)
     assert.equal(second.body.expenses[0].description, 'for group 11')
@@ -111,9 +110,9 @@ test('history route enforces sign-in and membership before filtering', async () 
     await app.close()
   }
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Learned how to create tests that create a mock database and look at real routes.
 
-// Run with TEST_DATABASE_URL pointing to a disposable PostgreSQL database.
-// All test tables live in an isolated schema that is removed afterward.
 test('history filters against PostgreSQL', { skip: !process.env.TEST_DATABASE_URL }, async () => {
   const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL })
   const schema = 'history_test_' + crypto.randomBytes(8).toString('hex')
@@ -152,37 +151,29 @@ test('history filters against PostgreSQL', { skip: !process.env.TEST_DATABASE_UR
       return body.expenses.map(e => e.description)
     }
 
-    // No filters: everything in the group, newest first, undated last.
     assert.deepEqual(await names('/api/groups/1/expenses'), [
       '50% off pizza', '500 off pizza', "Trader Joe's GROCERIES", 'Electric bill', 'Costco groceries', 'Undated groceries'])
     const full = await app.get('/api/groups/1/expenses?q=zzz', alice)
     assert.deepEqual(full.body.categories, ['Food', 'Groceries', 'Utilities'])
     assert.equal(full.body.total, 6)
 
-    // Description search is case-insensitive and keeps date order.
     assert.deepEqual(await names('/api/groups/1/expenses?q=GROCER'),
       ["Trader Joe's GROCERIES", 'Costco groceries', 'Undated groceries'])
-    // Wildcards are literal.
     assert.deepEqual(await names('/api/groups/1/expenses?q=50%25'), ['50% off pizza'])
     assert.deepEqual(await names('/api/groups/1/expenses?q=_'), [])
 
-    // Category is an exact match.
     assert.deepEqual(await names('/api/groups/1/expenses?category=Utilities'), ['Electric bill'])
     assert.deepEqual(await names('/api/groups/1/expenses?category=utilities'), [])
     assert.deepEqual(await names('/api/groups/1/expenses?category=Util'), [])
 
-    // Combined filters use AND.
     assert.deepEqual(await names('/api/groups/1/expenses?q=costco&category=Groceries'), ['Costco groceries'])
     assert.deepEqual(await names('/api/groups/1/expenses?q=pizza&category=Groceries'), [])
 
-    // Blank filters are the same as clearing them.
     assert.equal((await names('/api/groups/1/expenses?q=%20&category=')).length, 6)
 
-    // Switching groups only returns that group's expenses.
     assert.deepEqual(await names('/api/groups/2/expenses?q=groceries'), ['Gas and groceries'])
     assert.deepEqual(await names('/api/groups/2/expenses?q=groceries', bob), ['Gas and groceries'])
 
-    // Unauthorized access.
     assert.equal((await app.get('/api/groups/1/expenses?q=groceries')).status, 401)
     assert.equal((await app.get('/api/groups/1/expenses?q=groceries', bob)).status, 404)
   } finally {
