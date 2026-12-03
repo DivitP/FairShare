@@ -86,7 +86,7 @@ async function getExpenseHistory(pool, groupId, filters) {
     )
   ])
   return {
-    expenses: expenses.rows,
+    expenses: await attachExpenseParticipants(pool, expenses.rows),
     categories: summary.rows.map(row => row.category).filter(Boolean),
     total: summary.rows.reduce((sum, row) => sum + row.count, 0)
   }

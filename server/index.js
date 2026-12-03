@@ -1,6 +1,6 @@
 const { initializePayments, registerPaymentRoutes } = require('./payments')
 const { normalizeGroupName, createGroup, requireGroupMember } = require('./groups')
-const { registerExpenseHistoryRoute } = require('./expenses')
+const { registerExpenseHistoryRoute, attachExpenseParticipants } = require('./expenses')
 const { registerInsightsRoutes } = require('./insights')
 const express = require('express')
 const cors = require('cors')
@@ -79,7 +79,7 @@ registerInsightsRoutes(app, pool, [requireSession(pool), requireGroup])
 
 app.get('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
   const { rows } = await pool.query(`SELECT expenses.*, to_char(expense_date, 'YYYY-MM-DD') AS expense_date FROM expenses WHERE group_id=$1 ORDER BY id DESC`, [req.groupId])
-  res.json({ expenses: rows })
+  res.json({ expenses: await attachExpenseParticipants(pool, rows) })
 })
 
 app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) => {
