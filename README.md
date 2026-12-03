@@ -97,3 +97,34 @@ sequenceDiagram
 
 After a save or refresh, the dashboard loads the group's expenses from the API.
 It uses those rows and the group's members to calculate each roommate's balance.
+
+### Design decisions
+
+**Restoring a session.** On refresh, React calls `GET /api/session`. Reading a
+username from `sessionStorage` would save a request, but the browser can retain
+that name after a session expires. Express checks the cookie against an unexpired
+database session, and React shows the login page on a 401. Browser storage still
+remembers which group was selected. [Original session route](https://github.com/DivitP/FairShare/commit/e9bf463c8af50c4c2e26a69c9ac70c8c9ec714cf) · [Original React change](https://github.com/DivitP/FairShare/commit/5fe7c2d4c7a0c5403dabaf12fdaa35b67c7c9fc0)
+
+**Creating a group.** A new group needs its creator as a member. If two independent
+writes save the group and then fail to add the member, the creator cannot access it.
+The original group endpoint used one SQL statement for both inserts. The current
+implementation in `server/groups.js` uses a transaction so it can also retry an
+invite-code collision. If membership creation fails, PostgreSQL rolls back the group.
+[Original group endpoint](https://github.com/DivitP/FairShare/commit/e8db97eab072f992944a563de9036177cfaf7be2)
+
+## Tests
+
+Run `npm test` for unit and API tests. To include the PostgreSQL integration
+tests and both browser tests, create a separate local database once:
+
+```sh
+createdb fairshare_test
+export TEST_DATABASE_URL='postgresql://localhost:5432/fairshare_test'
+npx playwright install chromium
+npm test && npm run test:e2e
+```
+
+The browser tests start the API and Vite automatically. Stop any development
+servers on ports 5001 and 5173 first. The tests create new accounts and groups
+on each run. Use the test database so your regular app data stays separate.
