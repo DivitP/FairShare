@@ -5,11 +5,22 @@ export function splitAmount(amount, count, index = 0) {
 }
 
 export function getExpenseShare(expense, username, roommateCount, index = 0) {
-  const share = splitAmount(expense.amount, roommateCount, index)
+ const hasParticipants = expense.participants?.length > 0
+ const participant = expense.participants?.find(person => person.username === username)
+
+  const share = hasParticipants
+    ? (participant?.share_amount ?? 0)
+    : splitAmount(expense.amount, roommateCount, index)
+
   const isPayer = expense.payer === username
+
+  if (hasParticipants && !participant && !isPayer) {
+    return { direction: 'not involved', amount: 0 }
+  }
+
   return {
     direction: isPayer ? 'lent' : 'borrowed',
-    amount: isPayer ? expense.amount - share : share,
+    amount: isPayer ? expense.amount - share : share
   }
 }
 
@@ -18,10 +29,21 @@ export function calculateBalances(expenses, roommates, payments = []) {
     roommates.map(person => [person, { paid: 0, share: 0, net: 0 }])
   )
 
-  for (const expense of expenses) {
-    balances[expense.payer].paid += expense.amount
-    for (const [index, person] of roommates.entries()) {
-      balances[person].share += splitAmount(expense.amount, roommates.length, index)
+ for (const expense of expenses) {
+    if (balances[expense.payer]) { balances[expense.payer].paid += expense.amount }
+
+    if (expense.participants?.length > 0) {
+      for (const participant of expense.participants) {
+        if (balances[participant.username]) { balances[participant.username].share += participant.share_amount}
+      }
+    } else {
+      for (const [index, person] of roommates.entries()) {
+        balances[person].share += splitAmount(
+          expense.amount,
+          roommates.length,
+          index
+        )
+      }
     }
   }
 
