@@ -137,7 +137,7 @@ app.post('/api/groups', requireSession(pool), async (req, res) => {
 
   try {
     const group = await createGroup(pool, name, req.user.id)
-    res.json({ success: true, group })
+    res.status(201).json({ success: true, group })
   } catch (err) {
     if (err.code === 'INVITE_CODE_EXHAUSTED') {
       return res.status(503).json({ success: false, message: 'Could not generate an invite code. Please try again.' })
