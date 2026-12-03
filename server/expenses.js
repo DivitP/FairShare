@@ -23,10 +23,6 @@ async function attachExpenseParticipants(pool, expenses) {
   return expenses
 }
 
-  return expenses.map(expense => ({
-    ...expense,
-    participants: participantsByExpense.get(expense.id) || []
-  }))
 // Reads the optional `q` (description search) and `category` filters from a
 // query string. Blank values mean "no filter". Repeated or oversized values are
 // rejected so the SQL below always receives a single short string.
@@ -101,6 +97,7 @@ function registerExpenseHistoryRoute(app, pool, guards) {
 
 module.exports = {
   MAX_FILTER_LENGTH,
+  attachExpenseParticipants
   parseHistoryFilters,
   escapeLike,
   buildHistoryQuery,
