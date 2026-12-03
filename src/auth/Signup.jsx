@@ -43,8 +43,9 @@ export default function Signup({ onSuccess }) {
 
       <form onSubmit={handleSignup} aria-busy={isSubmitting}>
         <div>
-          <label>Username </label>
+          <label htmlFor="signup-username">Username</label>
           <input
+            id="signup-username"
             type="text"
             required
             value={username}
@@ -54,8 +55,9 @@ export default function Signup({ onSuccess }) {
         </div>
 
         <div>
-          <label>Password </label>
+          <label htmlFor="signup-password">Password</label>
           <input
+            id="signup-password"
             type="password"
             required
             value={password}
