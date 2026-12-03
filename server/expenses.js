@@ -97,7 +97,7 @@ function registerExpenseHistoryRoute(app, pool, guards) {
 
 module.exports = {
   MAX_FILTER_LENGTH,
-  attachExpenseParticipants
+  attachExpenseParticipants,
   parseHistoryFilters,
   escapeLike,
   buildHistoryQuery,
