@@ -19,7 +19,7 @@ export default function MemberBalances({ members, balances, username, loading, e
                 <span className="member-balances-avatar" aria-hidden="true">{member.username.slice(0, 1).toUpperCase()}</span>
                 <span className="member-balances-name">{member.username}{member.username === username && <span className="member-balances-you"> (you)</span>}</span>
                 <strong className={'member-balances-amount member-balances-' + state}>
-                  {net > 0 ? 'Owed ' + formatUSD(net) : net < 0 ? 'Owes ' + formatUSD(-net) : 'Settled up'}
+                  {net > 0 ? 'Owed ' + formatUSD(net) : net < 0 ? 'Owes ' + formatUSD(-net) : formatUSD(0)}
                 </strong>
               </li>
             )
