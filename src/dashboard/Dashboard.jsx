@@ -201,6 +201,8 @@ export default function Dashboard({ username, onLogout }) {
   function expenseView(e) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
   }
+// [GenAI Use] Related prompt: See the settlement-form prompt in src/payments/Settle.jsx.
+// [GenAI Use] LLM Response Start
   const [showSettle, setShowSettle] = useState(false)
   const [paymentData, setPaymentData] = useState({groupId:null,members:[],payments:[]})
   const [paymentError, setPaymentError] = useState('')
@@ -235,6 +237,8 @@ export default function Dashboard({ username, onLogout }) {
     setPaymentReload(n => n + 1)
     setGroupsReload(n => n + 1)
   }
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Payments adjust the existing balance rather than changing spending totals. Tests covered partial and full payments and a UI balance refresh. A later audit found that editing an expense amount could leave saved shares outdated.
 
   function startEditExpense(expense) {
     setEditingId(expense.id)
@@ -278,6 +282,8 @@ export default function Dashboard({ username, onLogout }) {
       setExpenseReload(n => n + 1)
     } catch(err) { setError(err.message) }
   }
+  // [GenAI Use] Prompt summary: Build the FairShare dashboard from the reference with the segmented F logo, workspace sidebar, group selection, navigation and header. Add the welcome section, balance cards, expense rows and group/expense dialogs. Connect history and Insights navigation, then add the payment form and individual roommate balances.
+  // [GenAI Use] LLM Response Start
   return (
     <div className="dashboard-page">
       <aside className="dashboard-sidebar" aria-label="Dashboard sidebar">
@@ -286,6 +292,7 @@ export default function Dashboard({ username, onLogout }) {
             fill="currentColor" aria-hidden="true" focusable="false">
             <path d="M2 4 27 2 21 10 3 11z M3 15 19 14 13 22 4 23z M4 27 11 26 5 33z" />
           </svg>
+
           <span>fairshare<span className="dashboard-brand-dot">.</span></span>
         </div>
 
@@ -549,4 +556,6 @@ export default function Dashboard({ username, onLogout }) {
       )}
     </div>
   )
+  // [GenAI Use] LLM Response End
+  // [GenAI Use] Reflection: Reusing the icon, card and form components keeps the dashboard consistent. The build passed, and recorded UI tests covered group selection, history navigation, payment submission and roommate balance updates. This markup also includes later team edits.
 }

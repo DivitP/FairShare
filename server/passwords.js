@@ -3,6 +3,8 @@ const { promisify } = require('node:util')
 const derive = promisify(scrypt)
 const options = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
 
+// [GenAI Use] Prompt: "Hash new passwords, migrate existing plaintext passwords, and verify the hash at login so current accounts still work."
+// [GenAI Use] LLM Response Start
 async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex')
   const key = await derive(password, salt, 32, options)
@@ -15,6 +17,9 @@ async function verifyPassword(password, stored) {
   const key = await derive(password, match[1], 32, options)
   return timingSafeEqual(key, Buffer.from(match[2], 'hex'))
 }
+
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: The salt gives accounts with the same password different stored hashes. Tests with a temporary database confirmed that old accounts still logged in after migration and restart, and wrong passwords were rejected.
 
 // [GenAI Use] Prompt: Move existing users to hashed passwords and keep their current logins working.
 // [GenAI Use] LLM Response Start

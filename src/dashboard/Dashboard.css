@@ -1,3 +1,7 @@
+/*
+ * [GenAI Use] Prompt summary: Style the FairShare dashboard to match the supplied reference, using a blue theme, sidebar, header, balance cards, expense rows and responsive layouts. Keep dashboard styles separate from the centered login form.
+ * [GenAI Use] LLM Response Start
+ */
 .dashboard-page {
   --dashboard-blue: #3268c8;
   --dashboard-navy: #233e68;
@@ -383,7 +387,14 @@ a.dashboard-view-all { text-decoration: none; }
   .leaderboard-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .leaderboard-row .insights-meta { display: none; }
 }
-
+/*
+ * [GenAI Use] LLM Response End
+ * [GenAI Use] Reflection: The dashboard rules are kept under dashboard-page so they do not change the login layout. The build passed, and the recorded dashboard checks covered rendering at the implementation stage. Later team edits changed some visual details.
+ */
+/*
+ * [GenAI Use] Related prompt: See the roommate-balance prompt in src/dashboard/MemberBalances.jsx.
+ * [GenAI Use] LLM Response Start
+ */
 .member-balances { margin: 24px 0; }
 .member-balances-description, .member-balances-status { margin: 0; padding: 0 24px 20px; color: var(--dashboard-muted); line-height: 1.5; }
 .member-balances-list { list-style: none; padding: 0 24px 12px; margin: 0; }
@@ -399,3 +410,7 @@ a.dashboard-view-all { text-decoration: none; }
   .member-balances-row { flex-wrap: wrap; gap: 10px; }
   .member-balances-amount { margin-left: 50px; flex-basis: calc(100% - 50px); text-align: left; }
 }
+/*
+ * [GenAI Use] LLM Response End
+ * [GenAI Use] Reflection: The list labels say owes or owed, so the colors are not the only way to read a balance. Built-UI checks covered the list, including settled members and payment updates.
+ */

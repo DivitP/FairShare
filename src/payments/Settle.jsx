@@ -18,10 +18,14 @@ export default function Settle({ groupId, members, username, onClose, onSaved })
     const [dollars, cents = ''] = amount.split('.')
     const amountCents = Number(dollars)*100 + Number(cents.padEnd(2,'0'))
     if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > 2147483647) {setError('Enter a valid positive amount.');return}
+    // [GenAI Use] Prompt summary: Prevent payment retries from creating duplicate records by reusing a request ID for the same payment details.
+    // [GenAI Use] LLM Response Start
     const body = {recipientId:Number(recipient),amountCents,paymentDate:date}
     const signature = JSON.stringify(body)
     if (request.current?.signature !== signature) request.current = {signature,id:crypto.randomUUID()}
     pending.current = true
+    // [GenAI Use] LLM Response End
+    // [GenAI Use] Reflection: Reusing the ID lets the server recognize a retry. Tests checked that duplicate requests recorded one payment and changed payment details could not reuse that ID.
     setSaving(true)
     setError('')
     try {
@@ -34,6 +38,8 @@ export default function Settle({ groupId, members, username, onClose, onSaved })
     } catch(err) { setError(err.message || 'Could not confirm payment. Retry to check the same payment safely.') }
     finally { pending.current=false;setSaving(false) }
   }
+  // [GenAI Use] Prompt summary: Create a settlement form with recipient, amount and date fields, loading/error states, and duplicate-submission protection.
+  // [GenAI Use] LLM Response Start
   return <dialog className="modal-content group-dialog" aria-labelledby="settle-title"
     ref={node=>{if(node&&!node.open)node.showModal()}}
     onCancel={event=>{if(pending.current)event.preventDefault();else onClose()}}>
@@ -56,4 +62,6 @@ export default function Settle({ groupId, members, username, onClose, onSaved })
       </div>
     </form>
   </dialog>
+  // [GenAI Use] LLM Response End
+  // [GenAI Use] Reflection: The labels make each field clear and disabling the controls prevents changes while saving. Built-UI tests checked recipient filtering, submitting the form and closing it after a successful payment.
 }

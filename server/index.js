@@ -100,6 +100,7 @@ app.post('/api/expenses', requireSession(pool), requireGroup, async (req, res) =
 // Divide the expense equally among the group members, distribute leftover cents, 
 // use a single PostgreSQL query"
 //Context: Given index.js file
+// [GenAI Use] LLM Response Start
 const { rows } = await pool.query(
   `WITH new_expense AS (
      INSERT INTO expenses
@@ -144,6 +145,8 @@ const { rows } = await pool.query(
 res.json({ success: true, expense: rows[0] })
 })
 
+// [GenAI Use] Prompt: "Join groups by code. Associate expenses with a group. Restrict expense access to that group’s members."
+// [GenAI Use] LLM Response Start
 app.post('/api/groups/join', requireSession(pool), async (req, res) => {
   const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : ''
   if (!/^[A-Z0-9]{6}$/.test(code)) return res.status(400).json({ message: 'Enter a six-character invite code.' })
@@ -152,7 +155,11 @@ app.post('/api/groups/join', requireSession(pool), async (req, res) => {
   await pool.query('INSERT INTO group_members (group_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [rows[0].id, req.user.id])
   res.json({ success: true, group: rows[0] })
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: Using ON CONFLICT makes joining twice safe. Tests checked valid, invalid and unknown codes, plus repeated joins without duplicate membership.
 
+// [GenAI Use] Prompt: "Add an authenticated GET /api/groups endpoint returning only groups the user belongs to."
+// [GenAI Use] LLM Response Start
 app.get('/api/groups', requireSession(pool), async (req, res) => {
   try {
     // [GenAI Use] Prompt: "Update this PostgreSQL query so each group also returns an array of its member usernames."
@@ -176,6 +183,8 @@ app.get('/api/groups', requireSession(pool), async (req, res) => {
     res.status(500).json({ success: false, message: 'Could not load your groups.' })
   }
 })
+// [GenAI Use] LLM Response End
+// [GenAI Use] Reflection: The membership join returns only the signed-in user's groups. Tests checked two users could not list each other's private groups. The member-name aggregation was added later.
 
 app.post('/api/groups', requireSession(pool), async (req, res) => {
   const name = normalizeGroupName(req.body?.name)

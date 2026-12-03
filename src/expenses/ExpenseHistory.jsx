@@ -136,6 +136,7 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
                   <span>Full amount</span>
                   <strong>{formatUSD(expense.amount)}</strong>
                 </div>
+
               </li>
             ))}
           </ul>
