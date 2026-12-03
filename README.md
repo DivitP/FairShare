@@ -60,43 +60,93 @@ without a known date remain NULL and display “Date unknown”; dates are not g
 
 ## Architecture
 
-### Components
+The React dashboard remembers the selected group in browser session storage. In
+development, Vite forwards its API requests to Express. Express reads and writes
+the shared records in PostgreSQL.
+
+### Class diagram — who belongs to a group and who paid?
+
+The boxes represent the records FairShare stores. Each membership links one user
+to one group. An expense records a purchase and its payer's username. A payment
+records a settlement between two different members of the same group.
 
 ```mermaid
-flowchart LR
-  Browser["React dashboard"] -->|API requests| Vite["Vite development proxy"]
-  Vite -->|Port 5001| API["Express"]
-  API -->|Sessions and group records| DB[(PostgreSQL)]
-  Browser -->|Selected group ID| Storage["Session storage"]
+classDiagram
+  direction TB
+  class User {
+    id : Integer
+    username : String
+  }
+  class LoginSession {
+    token_hash : String
+    expires_at : Timestamp
+  }
+  class RoommateGroup {
+    id : Integer
+    name : String
+    invite_code : String
+  }
+  class GroupMember {
+    group_id : Integer
+    user_id : Integer
+  }
+  class Expense {
+    description : String
+    amount : Integer
+    category : String
+    payer : String
+    expense_date : Date
+  }
+  class Payment {
+    sender_id : Integer
+    recipient_id : Integer
+    amount_cents : Integer
+    payment_date : Date
+  }
+  User "1" -- "0..*" LoginSession : opens
+  User "1" -- "0..*" GroupMember : holds membership
+  RoommateGroup "1" -- "0..*" GroupMember : has members
+  RoommateGroup "0..1" -- "0..*" Expense : groups purchases
+  RoommateGroup "1" -- "0..*" Payment : records settlements
+  GroupMember "2" -- "0..*" Payment : participates in
 ```
 
-React remembers the selected group in the browser. Express checks the session cookie
-and group membership in PostgreSQL before returning group expenses or spending insights.
+The `0..1` beside `RoommateGroup` allows for expenses saved before groups existed.
+Every new expense requires a group. Both `Expense.amount` and `Payment.amount_cents`
+store integer cents. The dashboard uses both when it calculates a member's balance.
 
-### Saving an expense
+### Sequence diagram — saving a shared expense
+
+A signed-in roommate submits a valid expense for a group. Read downward. Solid
+arrows show calls and dashed arrows show the values returned to the caller.
 
 ```mermaid
 sequenceDiagram
-  actor User
-  participant UI as React dashboard
-  participant API as Express via Vite
+  actor Roommate
+  participant UI as Dashboard (React)
+  participant API as API (Express)
   participant DB as PostgreSQL
-  User->>UI: Enter an expense for the selected group
-  UI->>API: POST /api/expenses
-  API->>DB: Check the session and group membership
-  alt Access granted and fields valid
-    API->>DB: Save amount in cents and payer from the session
-    API-->>UI: Return the saved expense
-    UI->>API: GET /api/expenses for the group
-    API->>DB: Read the group's expenses
-    API-->>UI: Return the updated list
-  else Access denied or invalid expense
-    API-->>UI: Return an error
+  Roommate->>UI: Submit expense
+  UI->>API: POST /api/expenses with form and groupId
+  activate API
+  API->>+DB: Look up unexpired session by token hash
+  DB--)-API: User ID and username
+  API->>+DB: Find group membership by group ID and user ID
+  DB--)-API: Matching row count
+  alt Member found
+    API->>API: Validate fields and convert dollars to cents
+    API->>+DB: Insert expense with signed-in username as payer
+    DB--)-API: Saved expense row
+    API--)UI: 200 OK with saved expense
+  else No membership
+    API--)UI: 404 Group not found
   end
+  deactivate API
 ```
 
-After a save or refresh, the dashboard loads the group's expenses from the API.
-It uses those rows and the group's members to calculate each roommate's balance.
+After a successful save, the dashboard fetches the group's expenses again and
+updates the balance. A missing or expired session ends the request with `401`
+before the membership check. Invalid expense fields return `400` before the insert.
 
 ### Design decisions
 
