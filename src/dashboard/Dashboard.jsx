@@ -338,7 +338,7 @@ export default function Dashboard({ username, onLogout }) {
             </div>
             <div className="dashboard-actions">
               <button className="dashboard-action" type="button" disabled={!paymentsReady || paymentData.members.length < 2} onClick={() => {setPaymentNotice("");setShowSettle(true)}}>
-                <DashboardIcon name="balances" />Settle up
+                <DashboardIcon name="balances" />Pay
               </button>
               <button className="dashboard-action dashboard-action-primary" type="button" disabled={!selectedGroupId || savingExpense} onClick={() => { setEditingId(null); setForm({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() }); setError(''); setShowAdd(true) }}>
                 <DashboardIcon name="plus" />Add expense
