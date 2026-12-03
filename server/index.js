@@ -228,6 +228,17 @@ async function start() {
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES roommate_groups(id)')
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_date DATE')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_group_id_idx ON expenses(group_id)')
+  await pool.query(`
+  CREATE TABLE IF NOT EXISTS expense_splits (
+    expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    share_amount INTEGER NOT NULL CHECK (share_amount >= 0),
+    PRIMARY KEY (expense_id, user_id)
+  )
+`)
+await pool.query(
+  'CREATE INDEX IF NOT EXISTS expense_splits_user_id_idx ON expense_splits(user_id)'
+)
   await initializePayments(pool)
   app.listen(PORT, () => console.log(`Server is running on port ${PORT}`))
 }
