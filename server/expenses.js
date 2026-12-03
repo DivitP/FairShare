@@ -1,5 +1,33 @@
 const MAX_FILTER_LENGTH = 100
+async function attachExpenseParticipants(pool, expenses) {
+  if (expenses.length === 0) return []
 
+  const expenseIds = expenses.map(expense => expense.id)
+  const { rows } = await pool.query(
+    `SELECT es.expense_id, es.user_id, u.username, es.share_amount
+     FROM expense_splits es
+     JOIN users u ON u.id = es.user_id
+     WHERE es.expense_id = ANY($1::int[])
+     ORDER BY es.expense_id, es.user_id`,
+    [expenseIds]
+  )
+
+  for (const expense of expenses) {
+    expense.participants = rows.filter(row => row.expense_id === expense.id)
+    .map(row => ({
+        user_id: row.user_id,
+        username: row.username,
+        share_amount: row.share_amount
+      }))
+  }
+  return expenses
+}
+
+  return expenses.map(expense => ({
+    ...expense,
+    participants: participantsByExpense.get(expense.id) || []
+  }))
+}
 // Reads the optional `q` (description search) and `category` filters from a
 // query string. Blank values mean "no filter". Repeated or oversized values are
 // rejected so the SQL below always receives a single short string.
