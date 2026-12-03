@@ -11,10 +11,7 @@ import { calculateBalances, getExpenseShare } from './balance'
 const navigationItems = [
   { label: 'Overview', icon: 'overview', href: '/dashboard' },
   { label: 'Expenses', icon: 'expenses', href: '/expenses' },
-  { label: 'Balances', icon: 'balances' },
-  { label: 'Upcoming', icon: 'upcoming' },
   { label: 'Insights', icon: 'insights', href: '/insights' },
-  { label: 'Activity', icon: 'activity' },
 ]
 
 const pagePaths = { '/expenses': 'Expenses', '/insights': 'Insights' }
@@ -289,24 +286,13 @@ export default function Dashboard({ username, onLogout }) {
 
         <nav className="dashboard-navigation" aria-label="Dashboard navigation">
           {navigationItems.map(({ label, icon, href }) => (
-            href ? (
-              <a className={`dashboard-nav-item ${label === currentPage ? 'dashboard-nav-active' : ''}`}
-                href={href}
-                onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
-                aria-current={label === currentPage ? 'page' : undefined} key={label}>
-                <DashboardIcon name={icon} /><span>{label}</span>
-              </a>
-            ) : (
-              <button className="dashboard-nav-item" type="button" key={label}
-                disabled aria-describedby="dashboard-navigation-note">
-                <DashboardIcon name={icon} /><span>{label}</span>
-                <span className="dashboard-soon">Soon</span>
-              </button>
-            )
+            <a className={`dashboard-nav-item ${label === currentPage ? 'dashboard-nav-active' : ''}`}
+              href={href}
+              onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
+              aria-current={label === currentPage ? 'page' : undefined} key={label}>
+              <DashboardIcon name={icon} /><span>{label}</span>
+            </a>
           ))}
-          <p className="dashboard-navigation-note" id="dashboard-navigation-note">
-            More pages coming soon.
-          </p>
         </nav>
 
         <section className="dashboard-groups" aria-labelledby="groups-label">
