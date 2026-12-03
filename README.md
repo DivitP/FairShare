@@ -61,12 +61,10 @@ After the save, the dashboard requests the group's expenses again and recalculat
 
 ### Why we check the session on refresh
 
-Your browser remembers which group you had open. To check who's signed in, React calls GET /api/session when you reload the dashboard. A saved username can outlast a login, so Express checks the session cookie against the database. If it expired, you land back on the sign-in page. [Session route](https://github.com/DivitP/FairShare/commit/e9bf463c8af50c4c2e26a69c9ac70c8c9ec714cf) · [Dashboard change](https://github.com/DivitP/FairShare/commit/5fe7c2d4c7a0c5403dabaf12fdaa35b67c7c9fc0)
-
+Your browser remembers which group you had open. To check who's signed in, React calls GET /api/session when you reload the dashboard. A saved username can outlast a login, so Express checks the session cookie against the database. If it expired, you land back on the sign-in page. 
 ### Why creating a group uses a transaction
 
-When you create a group, you also need to become its first member. If saving the membership fails halfway through, you'd have a group you couldn't open. The first version did both inserts in one SQL statement. Now we wrap them in a transaction so we can retry if an invite code is taken and roll back if adding the member fails. [Original group endpoint](https://github.com/DivitP/FairShare/commit/e8db97eab072f992944a563de9036177cfaf7be2) · [Current code](server/groups.js)
-
+When you create a group, you also need to become its first member. If saving the membership fails halfway through, you'd have a group you couldn't open. The first version did both inserts in one SQL statement. Now we wrap them in a transaction so we can retry if an invite code is taken and roll back if adding the member fails. 
 ## Build and test
 
 Run `npm run build` to build the frontend into dist/. Run `npm test` for the unit and API tests. To include the database tests and run the two browser tests, create a separate test database once and run the following commands.
