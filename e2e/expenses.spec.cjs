@@ -9,6 +9,7 @@ async function signUp(page) {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Create Account', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -41,4 +42,30 @@ test('an expense survives a refresh', async ({ page }) => {
   await page.reload()
   const row = page.getByRole('listitem').filter({ hasText: 'Milk' })
   await expect(row).toContainText('$12.50')
+})
+
+test('a roommate can join and search shared expenses', async ({ page, browser, baseURL }) => {
+  await signUp(page)
+  const code = await createGroup(page)
+  await addExpense(page, 'Market fruit', 'Groceries')
+  await addExpense(page, 'Market lunch', 'Dining')
+  await addExpense(page, 'Soap', 'Groceries')
+
+  const roommate = await browser.newPage({ baseURL })
+  try {
+    await signUp(roommate)
+    await roommate.getByRole('button', { name: 'Add Group' }).click()
+    await roommate.getByLabel('Invite code').fill(code)
+    await roommate.getByRole('button', { name: 'Join group' }).click()
+    await expect(roommate.getByRole('button', { name: 'Apartment' })).toBeVisible()
+    await roommate.getByRole('link', { name: 'Expenses', exact: true }).click()
+    await roommate.getByLabel('Search descriptions').fill('market')
+    await expect(roommate.getByText('2 of 3 expenses match')).toBeVisible()
+    await roommate.getByLabel('Category', { exact: true }).selectOption('Groceries')
+    await expect(roommate.getByText('1 of 3 expenses match')).toBeVisible()
+    await expect(roommate.getByRole('listitem')).toHaveCount(1)
+    await expect(roommate.getByRole('heading', { name: 'Market fruit' })).toBeVisible()
+  } finally {
+    await roommate.close()
+  }
 })
