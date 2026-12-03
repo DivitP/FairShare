@@ -10,10 +10,11 @@ const EXPENSE_COLUMNS = `e.id, e.description, e.amount, e.category, e.group_id, 
 const EXPENSE_FROM = 'expenses e LEFT JOIN users u ON u.id = e.payer_id'
 
 // Adds expenses.payer_id and fills it for older rows that only stored the
-// payer's name. A row is only linked when the name matches exactly one member
-// of the expense's group: first an exact username match, then a single
-// case-insensitive match. Anything else keeps payer_id NULL (and its original
-// text) so it can be reviewed instead of guessed.
+// payer's name. A row is only linked when its payer text is exactly the
+// username of a member of that expense's group (usernames are unique, so this
+// can only ever match one person). Anything else, including different casing,
+// extra spaces, typos, empty payers and non-members, keeps payer_id NULL and
+// its original text so it can be reviewed instead of guessed.
 async function migrateExpensePayers(pool) {
   await pool.query('ALTER TABLE expenses ADD COLUMN IF NOT EXISTS payer_id INTEGER REFERENCES users(id)')
   await pool.query('CREATE INDEX IF NOT EXISTS expenses_payer_id_idx ON expenses(payer_id)')
@@ -21,18 +22,6 @@ async function migrateExpensePayers(pool) {
     UPDATE expenses e SET payer_id = m.user_id
     FROM group_members m JOIN users u ON u.id = m.user_id
     WHERE e.payer_id IS NULL AND m.group_id = e.group_id AND u.username = e.payer`)
-  await pool.query(`
-    UPDATE expenses e SET payer_id = matches.user_id
-    FROM (
-      SELECT e2.id, min(m.user_id) AS user_id
-      FROM expenses e2
-      JOIN group_members m ON m.group_id = e2.group_id
-      JOIN users u ON u.id = m.user_id
-      WHERE e2.payer_id IS NULL AND lower(trim(u.username)) = lower(trim(e2.payer))
-      GROUP BY e2.id
-      HAVING count(*) = 1
-    ) matches
-    WHERE e.id = matches.id`)
   const { rows } = await pool.query('SELECT count(*)::int AS count FROM expenses WHERE payer_id IS NULL')
   if (rows[0].count) console.warn(`${rows[0].count} expense(s) have a payer that could not be matched to a group member.`)
 }
