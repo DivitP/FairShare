@@ -98,6 +98,21 @@ sequenceDiagram
 After a save or refresh, the dashboard loads the group's expenses from the API.
 It uses those rows and the group's members to calculate each roommate's balance.
 
+### Design decisions
+
+**Restoring a session.** On refresh, React calls `GET /api/session`. Reading a
+username from `sessionStorage` would save a request, but the browser can retain
+that name after a session expires. Express checks the cookie against an unexpired
+database session, and React shows the login page on a 401. Browser storage still
+remembers which group was selected. [Original session route](https://github.com/DivitP/FairShare/commit/e9bf463c8af50c4c2e26a69c9ac70c8c9ec714cf) · [Original React change](https://github.com/DivitP/FairShare/commit/5fe7c2d4c7a0c5403dabaf12fdaa35b67c7c9fc0)
+
+**Creating a group.** A new group needs its creator as a member. If two independent
+writes save the group and then fail to add the member, the creator cannot access it.
+The original group endpoint used one SQL statement for both inserts. The current
+implementation in `server/groups.js` uses a transaction so it can also retry an
+invite-code collision. If membership creation fails, PostgreSQL rolls back the group.
+[Original group endpoint](https://github.com/DivitP/FairShare/commit/e8db97eab072f992944a563de9036177cfaf7be2)
+
 ## Tests
 
 Run `npm test` for unit and API tests. To include the PostgreSQL integration
