@@ -11,6 +11,7 @@ export default function App() {
   const [loginNotice, setLoginNotice] = React.useState('')
   const dashboardRequested = ['/dashboard', '/expenses', '/insights'].includes(window.location.pathname.replace(/\/+$/, ''))
   const [username, setUsername] = React.useState(null)
+  const [userId, setUserId] = React.useState(null)
   const [sessionError, setSessionError] = React.useState('')
 
   React.useEffect(() => {
@@ -26,6 +27,7 @@ export default function App() {
         if (!response.ok) throw new Error()
         const user = await response.json()
         setUsername(user.username)
+        setUserId(user.id)
       } catch {
         if (!controller.signal.aborted) setSessionError('Could not check your session.')
       }
@@ -40,6 +42,7 @@ export default function App() {
       if (!response.ok) throw new Error()
       window.history.replaceState(null, '', '/')
       setUsername(null)
+      setUserId(null)
       setPage('login')
       setLoginNotice('You have been logged out.')
     } catch {
@@ -52,7 +55,7 @@ export default function App() {
       {sessionError ? <div role="alert">{sessionError} <button onClick={() => window.location.reload()}>Retry</button></div>
         : <p role="status">Checking your session…</p>}
     </main>
-    return <>{sessionError && <p role="alert">{sessionError}</p>}<Dashboard username={username} onLogout={logout} /></>
+    return <>{sessionError && <p role="alert">{sessionError}</p>}<Dashboard username={username} userId={userId} onLogout={logout} /></>
   }
 
   return (

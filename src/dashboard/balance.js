@@ -4,24 +4,34 @@ export function splitAmount(amount, count, index = 0) {
   return index < amount % count ? cents + 1 : cents
 }
 
-export function getExpenseShare(expense, username, roommateCount, index = 0) {
+// True when the expense's payer is a current member of the group. Expenses
+// whose payer couldn't be matched to an account (or who left the group) can't
+// be attributed to anyone, so they're kept out of balances and flagged instead.
+export function hasKnownPayer(expense, memberIds) {
+  return expense.payer_id != null && memberIds.has(expense.payer_id)
+}
+
+export function getExpenseShare(expense, userId, roommateCount, index = 0) {
   const share = splitAmount(expense.amount, roommateCount, index)
-  const isPayer = expense.payer === username
+  const isPayer = expense.payer_id != null && expense.payer_id === userId
   return {
     direction: isPayer ? 'lent' : 'borrowed',
     amount: isPayer ? expense.amount - share : share,
   }
 }
 
-export function calculateBalances(expenses, roommates, payments = []) {
+// members: [{ id, username }]. Balances are keyed by user ID.
+export function calculateBalances(expenses, members, payments = []) {
+  const memberIds = new Set(members.map(member => member.id))
   const balances = Object.fromEntries(
-    roommates.map(person => [person, { paid: 0, share: 0, net: 0 }])
+    members.map(member => [member.id, { paid: 0, share: 0, net: 0 }])
   )
 
   for (const expense of expenses) {
-    balances[expense.payer].paid += expense.amount
-    for (const [index, person] of roommates.entries()) {
-      balances[person].share += splitAmount(expense.amount, roommates.length, index)
+    if (!hasKnownPayer(expense, memberIds)) continue
+    balances[expense.payer_id].paid += expense.amount
+    for (const [index, member] of members.entries()) {
+      balances[member.id].share += splitAmount(expense.amount, members.length, index)
     }
   }
 
@@ -30,8 +40,8 @@ export function calculateBalances(expenses, roommates, payments = []) {
   }
 
   for (const payment of payments) {
-    if (balances[payment.sender]) balances[payment.sender].net += payment.amount_cents
-    if (balances[payment.recipient]) balances[payment.recipient].net -= payment.amount_cents
+    if (balances[payment.sender_id]) balances[payment.sender_id].net += payment.amount_cents
+    if (balances[payment.recipient_id]) balances[payment.recipient_id].net -= payment.amount_cents
   }
 
   return balances

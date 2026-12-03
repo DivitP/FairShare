@@ -24,7 +24,7 @@ function todayLocal() {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
 
-export default function Dashboard({ username, onLogout }) {
+export default function Dashboard({ username, userId, onLogout }) {
   const currentPage = pagePaths[window.location.pathname.replace(/\/+$/, '')] || 'Overview'
   const isHistory = currentPage === 'Expenses'
   const isOverview = currentPage === 'Overview'
@@ -218,9 +218,10 @@ export default function Dashboard({ username, onLogout }) {
   },[selectedGroupId,paymentReload,isHistory])
   const paymentsReady = paymentData.groupId === selectedGroupId && !paymentLoading && !paymentError
   const roommates = selectedGroup?.members ?? []
+  const myIndex = roommates.findIndex(member => member.id === userId)
   const expenses = savedExpenses.filter(expense => expense.group_id === selectedGroupId && roommates.length > 0)
-  const myBalance = roommates.includes(username)
-    ? calculateBalances(expenses, roommates, paymentData.groupId === selectedGroupId ? paymentData.payments : [])[username].net
+  const myBalance = myIndex >= 0
+    ? calculateBalances(expenses, roommates, paymentData.groupId === selectedGroupId ? paymentData.payments : [])[userId].net
     : 0
 
   function startEditExpense(expense) {
@@ -248,7 +249,7 @@ export default function Dashboard({ username, onLogout }) {
         url = '/api/expenses/' + editingId
         method = 'PATCH'
       }
-      const res = await fetch(url, {method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,payer:username,groupId:selectedGroupId})})
+      const res = await fetch(url, {method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,groupId:selectedGroupId})})
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Could not save expense.')
       setExpenseReload(n => n + 1)
@@ -386,7 +387,7 @@ export default function Dashboard({ username, onLogout }) {
             {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
             <ul className="dashboard-expense-list">
               {expenses.map(expense => {
-                const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
+                const share = getExpenseShare(expense, userId, roommates.length, Math.max(myIndex, 0))
 
                 return (
                   <li className="dashboard-expense-row" key={expense.id}>
@@ -400,7 +401,7 @@ export default function Dashboard({ username, onLogout }) {
                       <span>you {share.direction}</span>
                       <strong>{formatUSD(share.amount)}</strong>
                     </div>
-                    {expense.payer === username && (
+                    {expense.payer_id != null && expense.payer_id === userId && (
                       <>
                         <button
                           type="button"

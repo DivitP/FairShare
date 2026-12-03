@@ -120,12 +120,11 @@ app.get('/api/groups', requireSession(pool), async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT g.id, g.name, g.invite_code,
-              ARRAY(
-                SELECT u.username
+              (
+                SELECT coalesce(json_agg(json_build_object('id', u.id, 'username', u.username) ORDER BY u.username, u.id), '[]')
                 FROM group_members gm
                 JOIN users u ON u.id = gm.user_id
                 WHERE gm.group_id = g.id
-                ORDER BY u.username
               ) AS members
        FROM roommate_groups g
        JOIN group_members m ON m.group_id = g.id
