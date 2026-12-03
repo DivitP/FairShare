@@ -85,7 +85,7 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
       </section>
       <section className="dashboard-expenses" aria-labelledby="history-heading" aria-busy={loading}>
         <div className="dashboard-expenses-header">
-          <h2 id="history-heading">Expenses {ready && <span className="dashboard-expense-count">{expenses.length}</span>}</h2>
+          <h2 id="history-heading">Expenses</h2>
         </div>
         {groupId && !groupsError && (
           <div className="history-filters" role="search" aria-label="Filter expense history">

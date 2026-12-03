@@ -325,7 +325,7 @@ export default function Dashboard({ username, onLogout }) {
             <DashboardIcon name="chevron" />
             <span aria-current="page">{currentPage}</span>
           </nav>
-          <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
+          <span className="dashboard-preview-label">{username}</span>
         </header>
 
         <div className="dashboard-content">
@@ -362,14 +362,18 @@ export default function Dashboard({ username, onLogout }) {
           }
           <section className="dashboard-expenses"  aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
-              <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
+              <h2 id="recent-expenses-heading">Recent expenses</h2>
               <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
                 View all<DashboardIcon name="arrow" />
               </a>
             </div>
-            {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
-            {expenseLoading && <p role="status">Loading expenses…</p>}
-            {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+            {(error || expenseLoading || !expenses.length) && (
+              <div className="dashboard-expenses-status">
+                {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
+                {expenseLoading && <p role="status">Loading expenses…</p>}
+                {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+              </div>
+            )}
             <ul className="dashboard-expense-list">
               {expenses.map(expense => {
                 const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
