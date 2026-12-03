@@ -32,7 +32,8 @@ npm run dev
 ```
 Open the URL printed by Vite (normally http://localhost:5173).
 Vite forwards `/api` requests to port 5001; keep the backend on that port locally.
-Create an account, sign in, and use **Add expense** on the dashboard.
+Create an account and sign in. Under **Your groups**, click **+** to create or join
+a group. Select the group, then click **Add expense**.
 
 ## Build and troubleshoot
 - `npm run build` produces the frontend in `dist/`; it does not start the API.
@@ -42,14 +43,15 @@ Create an account, sign in, and use **Add expense** on the dashboard.
 
 ## Groups and shared expenses
 Signed-in users can create a group or join using its six-character invite code.
-Select a group in the sidebar before adding expenses. Group members can view,
-add, and delete that group's expenses; other users cannot access them.
+Select a group in the sidebar before adding expenses. Group members can view and add expenses. Only the payer can edit or delete an expense.
 Joining the same group again does not duplicate membership.
 
 Existing expenses from before group support are preserved with no group assigned.
 They are excluded from the group views: there is no reliable way to infer their
 original group. No existing rows are automatically reassigned or deleted.
-Per-person splitting and balance calculations remain future work.
+The dashboard splits expenses among group members and shows what each person owes or is owed.
+Open **Expenses** to search descriptions and filter by category. Open **Insights**
+to see totals by payer and category and the contribution leaderboard.
 
 New expenses require a group membership and a valid calendar date. Dates are
 stored as PostgreSQL DATE values and returned as YYYY-MM-DD, without timezone
