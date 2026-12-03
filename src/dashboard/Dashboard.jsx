@@ -390,6 +390,8 @@ export default function Dashboard({ username, onLogout }) {
             {expenseLoading && <p role="status">Loading expenses…</p>}
             {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
             <ul className="dashboard-expense-list">
+              {/* [GenAI Use] Prompt: "Write the React JSX to loop through my expenses array and render each expense row showing the description, payer, amount, category, and whether I lent or borrowed money." */}
+              {/* [GenAI Use] LLM Response Start */}
               {expenses.map(expense => {
                 const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
 
@@ -405,6 +407,8 @@ export default function Dashboard({ username, onLogout }) {
                       <span>you {share.direction}</span>
                       <strong>{formatUSD(share.amount)}</strong>
                     </div>
+                    {/* [GenAI Use] Prompt: "Add Edit and Delete buttons to the expense row that only appear when the logged-in user is the payer." */}
+                    {/* [GenAI Use] LLM Response Start */}
                     {expense.payer === username && (
                       <>
                         <button
@@ -425,9 +429,13 @@ export default function Dashboard({ username, onLogout }) {
                         </button>
                       </>
                     )}
+                    {/* [GenAI Use] LLM Response End */}
+                    {/* [GenAI Use] Reflection:  */}
                   </li>
                 )
               })}
+              {/* [GenAI Use] LLM Response End */}
+              {/* [GenAI Use] Reflection:  */}
             </ul>
           </section>
           </>}
@@ -437,6 +445,8 @@ export default function Dashboard({ username, onLogout }) {
       {showSettle && <Settle key={selectedGroupId} groupId={selectedGroupId} members={paymentData.members} username={username}
         onClose={()=>setShowSettle(false)}
         onSaved={()=>{setShowSettle(false);setPaymentNotice('Payment recorded.');setPaymentReload(n=>n+1);setExpenseReload(n=>n+1)}} />}
+      {/* [GenAI Use] Prompt: "Can you write a simple React popup form to add an expense with fields for date, description, amount, and category, and close it when clicking outside?" */}
+      {/* [GenAI Use] LLM Response Start */}
       {showAdd && (
         <div className="modal-overlay" onClick={() => { setShowAdd(false); setEditingId(null) }}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
@@ -462,6 +472,8 @@ export default function Dashboard({ username, onLogout }) {
           </div>
         </div>
       )}
+      {/* [GenAI Use] LLM Response End */}
+      {/* [GenAI Use] Reflection:  */}
       {showGroupOptions && (
         <dialog className="modal-content group-dialog" aria-labelledby="group-options-title"
           ref={node => { if (node && !node.open) node.showModal() }}
