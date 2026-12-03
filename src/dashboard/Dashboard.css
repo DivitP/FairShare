@@ -382,3 +382,19 @@ a.dashboard-view-all { text-decoration: none; }
   .leaderboard-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .leaderboard-row .insights-meta { display: none; }
 }
+
+.member-balances { margin: 24px 0; }
+.member-balances-description, .member-balances-status { margin: 0; padding: 0 24px 20px; color: var(--dashboard-muted); line-height: 1.5; }
+.member-balances-list { list-style: none; padding: 0 24px 12px; margin: 0; }
+.member-balances-row { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-top: 1px solid var(--dashboard-border); }
+.member-balances-avatar { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 50%; background: #eaf0fa; color: #244776; font-weight: 700; }
+.member-balances-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.member-balances-you { color: var(--dashboard-muted); font-weight: 400; }
+.member-balances-amount { text-align: right; }
+.member-balances-credit { color: var(--dashboard-blue); }
+.member-balances-debt { color: #a34d28; }
+.member-balances-settled { color: var(--dashboard-muted); }
+@media (max-width: 480px) {
+  .member-balances-row { flex-wrap: wrap; gap: 10px; }
+  .member-balances-amount { margin-left: 50px; flex-basis: calc(100% - 50px); text-align: left; }
+}
