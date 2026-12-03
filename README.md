@@ -55,3 +55,43 @@ New expenses require a group membership and a valid calendar date. Dates are
 stored as PostgreSQL DATE values and returned as YYYY-MM-DD, without timezone
 conversion. The form defaults to the user's local current date. Older expenses
 without a known date remain NULL and display “Date unknown”; dates are not guessed.
+
+## Architecture
+
+### Components
+
+```mermaid
+flowchart LR
+  Browser["React dashboard"] -->|API requests| Vite["Vite development proxy"]
+  Vite -->|Port 5001| API["Express"]
+  API -->|Sessions and group records| DB[(PostgreSQL)]
+  Browser -->|Selected group ID| Storage["Session storage"]
+```
+
+React remembers the selected group in the browser. Express checks the session cookie
+and group membership in PostgreSQL before returning group expenses or spending insights.
+
+### Saving an expense
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant UI as React dashboard
+  participant API as Express via Vite
+  participant DB as PostgreSQL
+  User->>UI: Enter an expense for the selected group
+  UI->>API: POST /api/expenses
+  API->>DB: Check the session and group membership
+  alt Access granted and fields valid
+    API->>DB: Save amount in cents and payer from the session
+    API-->>UI: Return the saved expense
+    UI->>API: GET /api/expenses for the group
+    API->>DB: Read the group's expenses
+    API-->>UI: Return the updated list
+  else Access denied or invalid expense
+    API-->>UI: Return an error
+  end
+```
+
+After a save or refresh, the dashboard loads the group's expenses from the API.
+It uses those rows and the group's members to calculate each roommate's balance.
