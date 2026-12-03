@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react'
 import { formatUSD } from '../dashboard/dashboardPreviewData'
 import ContributionLeaderboard from './ContributionLeaderboard'
 
-function Breakdown({ title, rows, labelKey, total }) {
+// Payer rows are keyed by user ID. Rows whose payer couldn't be matched keep
+// their original text (or "Unknown payer") and are flagged.
+const payerKey = row => row.payer_id != null ? 'id:' + row.payer_id : 'unmatched:' + row.payer
+const payerLabel = row => (
+  <>
+    {row.payer || 'Unknown payer'}
+    {row.unresolved && <span className="payer-flag" title="This payer couldn't be matched to an account.">Needs review</span>}
+  </>
+)
+
+function Breakdown({ title, rows, labelKey, total, getKey = row => row[labelKey], getLabel = row => row[labelKey] }) {
   return (
     <section className="dashboard-expenses insights-card" aria-labelledby={'insights-' + labelKey}>
       <div className="dashboard-expenses-header">
@@ -12,9 +22,9 @@ function Breakdown({ title, rows, labelKey, total }) {
         {rows.map(row => {
           const share = total ? Math.round((row.total / total) * 100) : 0
           return (
-            <li key={row[labelKey]} className="insights-row">
+            <li key={getKey(row)} className="insights-row">
               <div className="insights-row-top">
-                <span className="insights-label">{row[labelKey]}</span>
+                <span className="insights-label">{getLabel(row)}</span>
                 <strong>{formatUSD(row.total)}</strong>
               </div>
               <div className="insights-bar" aria-hidden="true"><span style={{ width: share + '%' }} /></div>
@@ -27,7 +37,7 @@ function Breakdown({ title, rows, labelKey, total }) {
   )
 }
 
-export default function SpendingInsights({ groupId, groupsLoading, groupsError, username }) {
+export default function SpendingInsights({ groupId, groupsLoading, groupsError, userId }) {
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(Boolean(groupId))
   const [error, setError] = useState('')
@@ -79,9 +89,9 @@ export default function SpendingInsights({ groupId, groupsLoading, groupsError, 
         <>
           <div className="insights-grid">
             <Breakdown title="By category" rows={summary.byCategory} labelKey="category" total={summary.total} />
-            <Breakdown title="By payer" rows={summary.byPayer} labelKey="payer" total={summary.total} />
+            <Breakdown title="By payer" rows={summary.byPayer} labelKey="payer" total={summary.total} getKey={payerKey} getLabel={payerLabel} />
           </div>
-          <ContributionLeaderboard groupId={groupId} refresh={refresh} currentUser={username} />
+          <ContributionLeaderboard groupId={groupId} refresh={refresh} currentUserId={userId} />
         </>
       )}
     </>

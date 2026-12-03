@@ -6,7 +6,7 @@ import SummaryCard from './SummaryCard'
 import ExpenseHistory from '../expenses/ExpenseHistory'
 import SpendingInsights from '../insights/SpendingInsights'
 import { formatUSD } from './dashboardPreviewData'
-import { calculateBalances, getExpenseShare } from './balance'
+import { calculateBalances, getExpenseShare, hasKnownPayer } from './balance'
 
 const navigationItems = [
   { label: 'Overview', icon: 'overview', href: '/dashboard' },
@@ -220,6 +220,8 @@ export default function Dashboard({ username, userId, onLogout }) {
   const roommates = selectedGroup?.members ?? []
   const myIndex = roommates.findIndex(member => member.id === userId)
   const expenses = savedExpenses.filter(expense => expense.group_id === selectedGroupId && roommates.length > 0)
+  const memberIds = new Set(roommates.map(member => member.id))
+  const unmatchedCount = expenses.filter(expense => !hasKnownPayer(expense, memberIds)).length
   const myBalance = myIndex >= 0
     ? calculateBalances(expenses, roommates, paymentData.groupId === selectedGroupId ? paymentData.payments : [])[userId].net
     : 0
@@ -345,7 +347,7 @@ export default function Dashboard({ username, userId, onLogout }) {
 
         <div className="dashboard-content">
           {isHistory ? <ExpenseHistory key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} />
-          : currentPage === 'Insights' ? <SpendingInsights key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} username={username} />
+          : currentPage === 'Insights' ? <SpendingInsights key={selectedGroupId || 'none'} groupId={selectedGroupId} groupsLoading={groupsLoading} groupsError={groupsError} userId={userId} />
           : <>
           <section className="dashboard-welcome" aria-labelledby="dashboard-heading">
             <div>
@@ -385,8 +387,14 @@ export default function Dashboard({ username, userId, onLogout }) {
             {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
             {expenseLoading && <p role="status">Loading expenses…</p>}
             {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+            {unmatchedCount > 0 && (
+              <p className="payer-review-note" role="note">
+                {unmatchedCount === 1 ? '1 expense has' : unmatchedCount + ' expenses have'} a payer that isn't a current group member, so {unmatchedCount === 1 ? "it isn't" : "they aren't"} included in balances.
+              </p>
+            )}
             <ul className="dashboard-expense-list">
               {expenses.map(expense => {
+                const knownPayer = hasKnownPayer(expense, memberIds)
                 const share = getExpenseShare(expense, userId, roommates.length, Math.max(myIndex, 0))
 
                 return (
@@ -394,13 +402,17 @@ export default function Dashboard({ username, userId, onLogout }) {
                     <span className={`dashboard-category-icon dashboard-category-${expense.icon}`}><DashboardIcon name={expense.icon} /></span>
                     <div className="dashboard-expense-copy">
                       <h3>{expense.description}</h3>
-                      <p>{expense.payer} paid {formatUSD(expense.amount)} <span aria-hidden="true">·</span> {expense.category}</p>
+                      <p>{expense.payer || 'Unknown payer'} paid {formatUSD(expense.amount)} <span aria-hidden="true">·</span> {expense.category}</p>
                     </div>
                     <span className="dashboard-expense-date">{expense.dateLabel}</span>
-                    <div className={`dashboard-expense-share${share.direction === 'lent' ? ' dashboard-share-lent' : ''}`}>
-                      <span>you {share.direction}</span>
-                      <strong>{formatUSD(share.amount)}</strong>
-                    </div>
+                    {knownPayer ? (
+                      <div className={`dashboard-expense-share${share.direction === 'lent' ? ' dashboard-share-lent' : ''}`}>
+                        <span>you {share.direction}</span>
+                        <strong>{formatUSD(share.amount)}</strong>
+                      </div>
+                    ) : (
+                      <span className="payer-flag" title="This payer couldn't be matched to a group member. The expense isn't split until it's fixed.">Payer needs review</span>
+                    )}
                     {expense.payer_id != null && expense.payer_id === userId && (
                       <>
                         <button

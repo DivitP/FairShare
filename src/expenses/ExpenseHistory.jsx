@@ -132,7 +132,10 @@ export default function ExpenseHistory({ groupId, groupsLoading, groupsError }) 
               <li className="dashboard-expense-row history-row" key={expense.id}>
                 <div className="dashboard-expense-copy">
                   <h3>{expense.description}</h3>
-                  <p>{expense.category} · Paid by {expense.payer}</p>
+                  <p>
+                    {expense.category} · Paid by {expense.payer || 'Unknown payer'}
+                    {expense.payer_unresolved && <span className="payer-flag" title="This payer couldn't be matched to an account.">Payer needs review</span>}
+                  </p>
                 </div>
                 <span className="dashboard-expense-date">{expense.expense_date || 'Date unknown'}</span>
                 <div className="dashboard-expense-share">
