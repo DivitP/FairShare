@@ -323,7 +323,7 @@
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .modal-error { color: #dc2626; margin: 0; font-size: 12px; }
 /* [GenAI Use] LLM Response End */
-/* [GenAI Use] Reflection:  */
+/* [GenAI Use] Reflection: Looks clean to me and I checked it in the browser by opening and closing the add expense modal to make sure everything stayed centered. */
 
 /* Native dialogs handle focus containment and Escape dismissal. */
 .group-dialog { border: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }

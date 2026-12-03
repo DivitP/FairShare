@@ -162,7 +162,7 @@ app.get('/api/groups', requireSession(pool), async (req, res) => {
        JOIN group_members m ON m.group_id = g.id
        WHERE m.user_id = $1 ORDER BY g.id DESC`, [req.user.id])
     // [GenAI Use] LLM Response End
-    // [GenAI Use] Reflection: 
+    // [GenAI Use] Reflection: Went over the SQL query and confirmed it returns what we need. I tested it in the browser by joining a group with two accounts and checking that both usernames showed up in the balances.
     res.json({ groups: rows })
   } catch {
     res.status(500).json({ success: false, message: 'Could not load your groups.' })

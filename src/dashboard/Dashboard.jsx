@@ -434,12 +434,12 @@ export default function Dashboard({ username, onLogout }) {
                       </>
                     )}
                     {/* [GenAI Use] LLM Response End */}
-                    {/* [GenAI Use] Reflection:  */}
+                    {/* [GenAI Use] Reflection: Checked the logic and tested it in the browser by logging in as two different users to confirm the edit and delete buttons only show up on my own expenses. */}
                   </li>
                 )
               })}
               {/* [GenAI Use] LLM Response End */}
-              {/* [GenAI Use] Reflection:  */}
+              {/* [GenAI Use] Reflection: Walked through how the row renders and verified it in the browser by adding expenses as different roommates and checking that the lent and borrowed amounts updated. */}
             </ul>
           </section>
           </>}
@@ -477,7 +477,7 @@ export default function Dashboard({ username, onLogout }) {
         </div>
       )}
       {/* [GenAI Use] LLM Response End */}
-      {/* [GenAI Use] Reflection:  */}
+      {/* [GenAI Use] Reflection: Makes sense why stopPropagation is needed here. I tested it in the browser by clicking inside the form and outside on the backdrop to make sure it only closes when clicking outside. */}
       {showGroupOptions && (
         <dialog className="modal-content group-dialog" aria-labelledby="group-options-title"
           ref={node => { if (node && !node.open) node.showModal() }}
