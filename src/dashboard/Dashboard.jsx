@@ -341,7 +341,7 @@ export default function Dashboard({ username, onLogout }) {
             <DashboardIcon name="chevron" />
             <span aria-current="page">{currentPage}</span>
           </nav>
-          <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
+          <span className="dashboard-preview-label">{username}</span>
         </header>
 
         <div className="dashboard-content">
@@ -368,11 +368,11 @@ export default function Dashboard({ username, onLogout }) {
 
           {balancesReady && <section className="dashboard-summary-grid"  aria-label="Balance summaries">
             <SummaryCard label="Your total balance" amount={Math.abs(myBalance)}
-              description={myBalance > 0 ? "You're owed overall" : myBalance < 0 ? "You owe overall" : "You're all settled up"} icon="balances" variant="navy" />
+              description={myBalance > 0 ? "You're owed overall" : myBalance < 0 ? "You owe overall" : null} icon="balances" variant="navy" />
             <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
               description="To collect from roommates" icon="up" variant="blue" />
             <SummaryCard label="You owe" amount={myBalance < 0 ? Math.abs(myBalance) : 0}
-              description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
+              description={myBalance < 0 ? "To pay back" : null} icon="arrow" />
           </section>
 
           }
@@ -381,14 +381,18 @@ export default function Dashboard({ username, onLogout }) {
             error={balanceError} onRetry={retryBalances} />
           <section className="dashboard-expenses"  aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
-              <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
+              <h2 id="recent-expenses-heading">Recent expenses</h2>
               <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
                 View all<DashboardIcon name="arrow" />
               </a>
             </div>
-            {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
-            {expenseLoading && <p role="status">Loading expenses…</p>}
-            {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+            {(error || expenseLoading || !expenses.length) && (
+              <div className="dashboard-expenses-status">
+                {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
+                {expenseLoading && <p role="status">Loading expenses…</p>}
+                {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+              </div>
+            )}
             <ul className="dashboard-expense-list">
               {/* [GenAI Use] Prompt: "Write the React JSX to loop through my expenses array and render each expense row showing the description, payer, amount, category, and whether I lent or borrowed money." */}
               {/* [GenAI Use] LLM Response Start */}
