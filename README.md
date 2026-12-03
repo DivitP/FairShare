@@ -64,89 +64,21 @@ The React dashboard remembers the selected group in browser session storage. In
 development, Vite forwards its API requests to Express. Express reads and writes
 the shared records in PostgreSQL.
 
-### Class diagram — who belongs to a group and who paid?
+### How a roommate fits into a group
 
-The boxes represent the records FairShare stores. Each membership links one user
-to one group. An expense records a purchase and its payer's username. A payment
-records a settlement between two different members of the same group.
+![Class diagram showing how users, sessions, group memberships, expenses, and payments fit together](docs/diagrams/group-model.svg)
 
-```mermaid
-classDiagram
-  direction TB
-  class User {
-    id : Integer
-    username : String
-  }
-  class LoginSession {
-    token_hash : String
-    expires_at : Timestamp
-  }
-  class RoommateGroup {
-    id : Integer
-    name : String
-    invite_code : String
-  }
-  class GroupMember {
-    group_id : Integer
-    user_id : Integer
-  }
-  class Expense {
-    description : String
-    amount : Integer
-    category : String
-    payer : String
-    expense_date : Date
-  }
-  class Payment {
-    sender_id : Integer
-    recipient_id : Integer
-    amount_cents : Integer
-    payment_date : Date
-  }
-  User "1" -- "0..*" LoginSession : opens
-  User "1" -- "0..*" GroupMember : holds membership
-  RoommateGroup "1" -- "0..*" GroupMember : has members
-  RoommateGroup "0..1" -- "0..*" Expense : groups purchases
-  RoommateGroup "1" -- "0..*" Payment : records settlements
-  GroupMember "2" -- "0..*" Payment : participates in
-```
+A `GroupMember` row connects one user to one group, so you can use the same account for more than one apartment. An expense is something you bought for the group. A payment records money one roommate paid back to another.
 
-The `0..1` beside `RoommateGroup` allows for expenses saved before groups existed.
-Every new expense requires a group. Both `Expense.amount` and `Payment.amount_cents`
-store integer cents. The dashboard uses both when it calculates a member's balance.
+The `0..1` next to `RoommateGroup` is there because expenses saved before groups existed can still have no group. They stay in the database and only show up in a group view if they have a group ID.
 
-### Sequence diagram — saving a shared expense
+### What happens when you add an expense
 
-A signed-in roommate submits a valid expense for a group. Read downward. Solid
-arrows show calls and dashed arrows show the values returned to the caller.
+![Sequence diagram showing the dashboard saving an expense through Express and loading the updated expenses from PostgreSQL](docs/diagrams/save-expense.svg)
 
-```mermaid
-sequenceDiagram
-  actor Roommate
-  participant UI as Dashboard (React)
-  participant API as API (Express)
-  participant DB as PostgreSQL
-  Roommate->>UI: Submit expense
-  UI->>API: POST /api/expenses with form and groupId
-  activate API
-  API->>+DB: Look up unexpired session by token hash
-  DB--)-API: User ID and username
-  API->>+DB: Find group membership by group ID and user ID
-  DB--)-API: Matching row count
-  alt Member found
-    API->>API: Validate fields and convert dollars to cents
-    API->>+DB: Insert expense with signed-in username as payer
-    DB--)-API: Saved expense row
-    API--)UI: 200 OK with saved expense
-  else No membership
-    API--)UI: 404 Group not found
-  end
-  deactivate API
-```
+Say you spent $30 on groceries for three roommates, including yourself. When you hit **Add expense** and save, the dashboard sends `POST /api/expenses`. Express checks your session and group membership, then saves the purchase as 3,000 cents with you as the payer. The same database write saves a $10 share for each roommate in `expense_splits`. Someone who joins tomorrow won't pick up part of today's groceries.
 
-After a successful save, the dashboard fetches the group's expenses again and
-updates the balance. A missing or expired session ends the request with `401`
-before the membership check. Invalid expense fields return `400` before the insert.
+After the save, the dashboard requests the group's expenses again and recalculates the balances. An expired session gets a `401`, a group you don't belong to gets a `404`, and invalid expense details get a `400`.
 
 ### Design decisions
 
