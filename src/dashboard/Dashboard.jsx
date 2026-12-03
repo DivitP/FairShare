@@ -31,7 +31,7 @@ export default function Dashboard({ username, onLogout }) {
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() })
   const [error, setError] = useState('')
-  const [expenses, setExpenses] = useState([])
+  const [savedExpenses, setExpenses] = useState([])
   const [groups, setGroups] = useState([])
   const [groupsLoading, setGroupsLoading] = useState(true)
   const [groupsError, setGroupsError] = useState('')
@@ -196,6 +196,7 @@ export default function Dashboard({ username, onLogout }) {
     return { ...e, icon: e.category.toLowerCase(), dateLabel: e.expense_date || 'Date unknown' }
   }
   const roommates = selectedGroup?.members ?? []
+  const expenses = savedExpenses.filter(expense => expense.group_id === selectedGroupId && roommates.length > 0)
   const myBalance = roommates.includes(username)
     ? calculateBalances(expenses, roommates)[username].net
     : 0
@@ -359,7 +360,7 @@ export default function Dashboard({ username, onLogout }) {
             {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
             <ul className="dashboard-expense-list">
               {expenses.map(expense => {
-                const share = getExpenseShare(expense, username, roommates.length)
+                const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
 
                 return (
                   <li className="dashboard-expense-row" key={expense.id}>

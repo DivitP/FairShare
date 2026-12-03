@@ -54,3 +54,16 @@ test('throws when roommate count is zero or negative', () => {
   assert.throws(() => splitAmount(1000, 0))
   assert.throws(() => splitAmount(1000, -2))
 })
+
+test('every cent appears in the balances and expense rows', () => {
+  const members = ['Amy', 'Ben', 'Cam']
+  for (const amount of [1, 2, 1000, 1001]) {
+    const expense = { amount, payer: 'Ben' }
+    const balances = calculateBalances([expense], members)
+    assert.equal(Object.values(balances).reduce((sum, b) => sum + b.net, 0), 0)
+    for (const [index, member] of members.entries()) {
+      const row = getExpenseShare(expense, member, members.length, index)
+      assert.equal(row.amount, Math.abs(balances[member].net))
+    }
+  }
+})

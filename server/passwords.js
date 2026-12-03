@@ -6,7 +6,7 @@ const options = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
 async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex')
   const key = await derive(password, salt, 32, options)
-  return ['scrypt-v1', salt, key.toString('hex')].join(':')
+  return `scrypt-v1:${salt}:${key.toString('hex')}`
 }
 
 async function verifyPassword(password, stored) {
