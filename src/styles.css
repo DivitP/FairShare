@@ -11,6 +11,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input { font: inherit; }
+/* Square corners everywhere, including browser-default form controls. */
+button, input, select, textarea, dialog { border-radius: 0; }
 button { cursor: pointer; }
 button:focus-visible {
   outline: 3px solid #94b5ef;

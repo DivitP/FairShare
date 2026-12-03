@@ -45,7 +45,7 @@
   color: #283140;
   background: #fff;
   border: 1px solid #dce0e6;
-  border-radius: 9px;
+  border-radius: 0;
   outline: none;
   font-size: 14px;
   transition: border-color 150ms, box-shadow 150ms;
@@ -65,7 +65,7 @@
   margin-top: 26px;
   padding: 14px 18px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--blue);
   color: #fff;
   font-size: 14px;
@@ -103,7 +103,7 @@
   max-width: 360px;
   padding: 24px;
   border: 1px solid #e3e7ed;
-  border-radius: 10px;
+  border-radius: 0;
   background: #fff;
 }
 .signup-panel h1 { margin-top: 0; text-align: center; color: #233e68; }
@@ -113,13 +113,13 @@
   padding: 10px;
   margin: 6px 0 4px;
   border: 1px solid #dce0e6;
-  border-radius: 6px;
+  border-radius: 0;
 }
 .signup-panel button {
   width: 100%;
   padding: 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   color: #fff;
   background: var(--blue);
   margin-top: 16px;
