@@ -1,3 +1,4 @@
+import MemberBalances from './MemberBalances'
 import Settle from '../payments/Settle'
 import { useState, useEffect, useRef } from 'react'
 import './Dashboard.css'
@@ -11,10 +12,7 @@ import { calculateBalances, getExpenseShare } from './balance'
 const navigationItems = [
   { label: 'Overview', icon: 'overview', href: '/dashboard' },
   { label: 'Expenses', icon: 'expenses', href: '/expenses' },
-  { label: 'Balances', icon: 'balances' },
-  { label: 'Upcoming', icon: 'upcoming' },
   { label: 'Insights', icon: 'insights', href: '/insights' },
-  { label: 'Activity', icon: 'activity' },
 ]
 
 const pagePaths = { '/expenses': 'Expenses', '/insights': 'Insights' }
@@ -33,6 +31,7 @@ export default function Dashboard({ username, onLogout }) {
   const [form, setForm] = useState({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() })
   const [error, setError] = useState('')
   const [savedExpenses, setExpenses] = useState([])
+  const [expensesLoadedFor, setExpensesLoadedFor] = useState(null)
   const [groups, setGroups] = useState([])
   const [groupsLoading, setGroupsLoading] = useState(true)
   const [groupsError, setGroupsError] = useState('')
@@ -181,13 +180,19 @@ export default function Dashboard({ username, onLogout }) {
     const controller = new AbortController()
     if (!isOverview) return
     setExpenses([])
+    setExpensesLoadedFor(null)
     setError('')
     setShowAdd(false)
     if (!selectedGroupId) { setExpenseLoading(false); return }
     setExpenseLoading(true)
     fetch('/api/expenses?groupId=' + selectedGroupId, {signal:controller.signal})
       .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.message); return data })
-      .then(data => { if (!controller.signal.aborted) setExpenses(data.expenses.map(expenseView)) })
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setExpenses(data.expenses.map(expenseView))
+          setExpensesLoadedFor(selectedGroupId)
+        }
+      })
       .catch(err => { if (!controller.signal.aborted) setError(err.message || 'Could not load expenses.') })
       .finally(() => { if (!controller.signal.aborted) setExpenseLoading(false) })
     return () => controller.abort()
@@ -217,11 +222,19 @@ export default function Dashboard({ username, onLogout }) {
     return ()=>controller.abort()
   },[selectedGroupId,paymentReload,isHistory])
   const paymentsReady = paymentData.groupId === selectedGroupId && !paymentLoading && !paymentError
-  const roommates = selectedGroup?.members ?? []
+  const balanceMembers = paymentData.groupId === selectedGroupId ? paymentData.members : []
+  const roommates = balanceMembers.map(member => member.username)
   const expenses = savedExpenses.filter(expense => expense.group_id === selectedGroupId && roommates.length > 0)
-  const myBalance = roommates.includes(username)
-    ? calculateBalances(expenses, roommates, paymentData.groupId === selectedGroupId ? paymentData.payments : [])[username].net
-    : 0
+  const unknownPayer = expenses.some(expense => !roommates.includes(expense.payer))
+  const balancesReady = Boolean(selectedGroupId) && paymentsReady && expensesLoadedFor === selectedGroupId && !expenseLoading && !error && !groupsError && !unknownPayer
+  const balanceError = groupsError || paymentError || error || (unknownPayer ? 'Balances unavailable: an expense payer needs review.' : '')
+  const memberBalances = balancesReady ? calculateBalances(expenses, roommates, paymentData.payments) : {}
+  const myBalance = memberBalances[username]?.net ?? 0
+  function retryBalances() {
+    setExpenseReload(n => n + 1)
+    setPaymentReload(n => n + 1)
+    setGroupsReload(n => n + 1)
+  }
 
   function startEditExpense(expense) {
     setEditingId(expense.id)
@@ -289,24 +302,13 @@ export default function Dashboard({ username, onLogout }) {
 
         <nav className="dashboard-navigation" aria-label="Dashboard navigation">
           {navigationItems.map(({ label, icon, href }) => (
-            href ? (
-              <a className={`dashboard-nav-item ${label === currentPage ? 'dashboard-nav-active' : ''}`}
-                href={href}
-                onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
-                aria-current={label === currentPage ? 'page' : undefined} key={label}>
-                <DashboardIcon name={icon} /><span>{label}</span>
-              </a>
-            ) : (
-              <button className="dashboard-nav-item" type="button" key={label}
-                disabled aria-describedby="dashboard-navigation-note">
-                <DashboardIcon name={icon} /><span>{label}</span>
-                <span className="dashboard-soon">Soon</span>
-              </button>
-            )
+            <a className={`dashboard-nav-item ${label === currentPage ? 'dashboard-nav-active' : ''}`}
+              href={href}
+              onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}
+              aria-current={label === currentPage ? 'page' : undefined} key={label}>
+              <DashboardIcon name={icon} /><span>{label}</span>
+            </a>
           ))}
-          <p className="dashboard-navigation-note" id="dashboard-navigation-note">
-            More pages coming soon.
-          </p>
         </nav>
 
         <section className="dashboard-groups" aria-labelledby="groups-label">
@@ -339,7 +341,7 @@ export default function Dashboard({ username, onLogout }) {
             <DashboardIcon name="chevron" />
             <span aria-current="page">{currentPage}</span>
           </nav>
-          <span className="dashboard-preview-label"><span className="dashboard-status-dot" aria-hidden="true" />{username}</span>
+          <span className="dashboard-preview-label">{username}</span>
         </header>
 
         <div className="dashboard-content">
@@ -352,7 +354,7 @@ export default function Dashboard({ username, onLogout }) {
             </div>
             <div className="dashboard-actions">
               <button className="dashboard-action" type="button" disabled={!paymentsReady || paymentData.members.length < 2} onClick={() => {setPaymentNotice("");setShowSettle(true)}}>
-                <DashboardIcon name="balances" />Settle up
+                <DashboardIcon name="balances" />Pay
               </button>
               <button className="dashboard-action dashboard-action-primary" type="button" disabled={!selectedGroupId || savingExpense} onClick={() => { setEditingId(null); setForm({ description: '', amount: '', category: 'Groceries', expenseDate: todayLocal() }); setError(''); setShowAdd(true) }}>
                 <DashboardIcon name="plus" />Add expense
@@ -363,27 +365,34 @@ export default function Dashboard({ username, onLogout }) {
 
           {paymentNotice && <p role="status">{paymentNotice}</p>}
           {paymentError && <p role="alert">{paymentError} <button onClick={()=>setPaymentReload(n=>n+1)}>Retry</button></p>}
-          {!paymentsReady && selectedGroupId && !paymentError && <p role="status">Loading balances…</p>}
-          {paymentsReady && <section className="dashboard-summary-grid"  aria-label="Balance summaries">
+
+          {balancesReady && <section className="dashboard-summary-grid"  aria-label="Balance summaries">
             <SummaryCard label="Your total balance" amount={Math.abs(myBalance)}
-              description={myBalance >= 0 ? "You're owed overall" : "You owe overall"} icon="balances" variant="navy" />
+              description={myBalance > 0 ? "You're owed overall" : myBalance < 0 ? "You owe overall" : null} icon="balances" variant="navy" />
             <SummaryCard label="You are owed" amount={myBalance > 0 ? myBalance : 0}
               description="To collect from roommates" icon="up" variant="blue" />
             <SummaryCard label="You owe" amount={myBalance < 0 ? Math.abs(myBalance) : 0}
-              description={myBalance >= 0 ? "You're all settled up" : "To pay back"} icon="arrow" />
+              description={myBalance < 0 ? "To pay back" : null} icon="arrow" />
           </section>
 
           }
+          <MemberBalances members={selectedGroupId ? balanceMembers : []} balances={memberBalances} username={username}
+            loading={Boolean(groupsLoading || (selectedGroupId && !balanceError && !balancesReady))}
+            error={balanceError} onRetry={retryBalances} />
           <section className="dashboard-expenses"  aria-labelledby="recent-expenses-heading">
             <div className="dashboard-expenses-header">
-              <h2 id="recent-expenses-heading">Recent expenses <span className="dashboard-expense-count">{expenses.length}</span></h2>
+              <h2 id="recent-expenses-heading">Recent expenses</h2>
               <a className="dashboard-view-all" href="/expenses" onClick={() => { if (selectedGroupId) selectGroup(selectedGroupId) }}>
                 View all<DashboardIcon name="arrow" />
               </a>
             </div>
-            {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
-            {expenseLoading && <p role="status">Loading expenses…</p>}
-            {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+            {(error || expenseLoading || !expenses.length) && (
+              <div className="dashboard-expenses-status">
+                {error && <p role="alert">{error} <button onClick={() => setExpenseReload(n => n + 1)}>Retry</button></p>}
+                {expenseLoading && <p role="status">Loading expenses…</p>}
+                {!expenseLoading && !error && !expenses.length && <p>{selectedGroupId ? 'No expenses in this group yet.' : 'Create or join a group to add expenses.'}</p>}
+              </div>
+            )}
             <ul className="dashboard-expense-list">
               {expenses.map(expense => {
                 const share = getExpenseShare(expense, username, roommates.length, roommates.indexOf(username))
